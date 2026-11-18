@@ -25,7 +25,22 @@ struct MediaThumbnailView: View {
         .aspectRatio(1, contentMode: .fill)
         .clipShape(RoundedRectangle(cornerRadius: Theme.thumbnailCorner, style: .continuous))
         .contentShape(Rectangle())
+        // One VoiceOver element per clip: its name, kind, length and flags.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .task(id: item.id) { await load() }
+    }
+
+    private var accessibilityText: String {
+        var parts = [item.displayName, item.kind.displayName]
+        if let d = item.formattedDuration { parts.append(d) }
+        if item.isCircled == true { parts.append("circled") }
+        if !item.qualityFlags.isEmpty {
+            parts.append(item.qualityFlags.map(\.displayName).sorted().joined(separator: ", "))
+        }
+        if let place = item.locationName { parts.append(place) }
+        return parts.joined(separator: ", ")
     }
 
     // MARK: Image
@@ -80,8 +95,14 @@ struct MediaThumbnailView: View {
             }
             Spacer()
             HStack(alignment: .bottom) {
+                if item.isNG {
+                    Text("NG").font(.system(size: 9, weight: .bold))
+                        .padding(.horizontal, 4).padding(.vertical, 2)
+                        .background(Theme.dangerFill, in: Capsule())
+                        .help("No good — left out of hand-offs")
+                }
                 if item.isCircled == true {
-                    Image(systemName: "star.fill").font(.system(size: 9))
+                    Image(systemName: "star.fill").font(.system(size: 10))
                         .padding(3).background(.black.opacity(0.5), in: Circle())
                         .foregroundStyle(Theme.accent)
                         .help("Circled take")
@@ -113,20 +134,20 @@ struct MediaThumbnailView: View {
         let flags = item.qualityFlags
         let isMistake = flags.contains { $0.isMistake }
         return HStack(spacing: 2) {
-            Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 8))
-            Text("\(flags.count)").font(.system(size: 9, weight: .bold))
+            Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 10))
+            Text("\(flags.count)").font(.system(size: 11, weight: .bold))
         }
         .padding(.horizontal, 4)
         .padding(.vertical, 2)
-        .background((isMistake ? Color.red : Theme.accent).opacity(0.9), in: Capsule())
+        .background((isMistake ? Theme.dangerFill : Theme.warning), in: Capsule())
         .foregroundStyle(isMistake ? .white : .black)
         .help(flags.map(\.displayName).sorted().joined(separator: ", "))
     }
 
     private func badge(_ text: String, systemImage: String? = nil) -> some View {
         HStack(spacing: 3) {
-            if let systemImage { Image(systemName: systemImage).font(.system(size: 8)) }
-            Text(text).font(.system(size: 10, weight: .medium))
+            if let systemImage { Image(systemName: systemImage).font(.system(size: 9)) }
+            Text(text).font(.system(size: 11, weight: .medium))
         }
         .padding(.horizontal, 5)
         .padding(.vertical, 2)
@@ -136,7 +157,7 @@ struct MediaThumbnailView: View {
     /// Scene/take ("1B T1") for slated film clips.
     private func sceneTakeBadge(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 10, weight: .bold, design: .monospaced))
+            .font(.system(size: 11, weight: .bold, design: .monospaced))
             .padding(.horizontal, 5)
             .padding(.vertical, 2)
             .background(.white.opacity(0.9), in: RoundedRectangle(cornerRadius: 3))
@@ -146,14 +167,14 @@ struct MediaThumbnailView: View {
 
     private func locationPill(_ text: String) -> some View {
         HStack(spacing: 3) {
-            Image(systemName: "mappin").font(.system(size: 8))
-            Text(text).font(.system(size: 10, weight: .medium)).lineLimit(1)
+            Image(systemName: "mappin").font(.system(size: 9))
+            Text(text).font(.system(size: 11, weight: .medium)).lineLimit(1)
         }
         .padding(.horizontal, 5)
         .padding(.vertical, 2)
         .frame(maxWidth: 130, alignment: .leading)
-        .background(Theme.accent.opacity(0.85), in: Capsule())
-        .foregroundStyle(.black)
+        .background(.black.opacity(0.55), in: Capsule())
+        .foregroundStyle(.white)
     }
 
     private var selectionRing: some View {
@@ -162,26 +183,35 @@ struct MediaThumbnailView: View {
     }
 }
 
-/// A subtle animated shimmer placeholder used while thumbnails load.
+/// A subtle animated shimmer placeholder used while thumbnails load. With
+/// Reduce Motion on, the sweep is replaced by a still, slightly lifted tile:
+/// the "loading" state stays legible without a looping animation.
 struct ShimmerView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var phase: CGFloat = -1
 
     var body: some View {
-        Theme.surfaceRaised
-            .overlay(
-                GeometryReader { geo in
-                    LinearGradient(
-                        colors: [.clear, .white.opacity(0.06), .clear],
-                        startPoint: .leading, endPoint: .trailing)
-                    .frame(width: geo.size.width * 1.5)
-                    .offset(x: phase * geo.size.width * 1.5)
+        if reduceMotion {
+            Theme.surfaceRaised.overlay(Color.white.opacity(0.03))
+                .accessibilityLabel("Loading thumbnail")
+        } else {
+            Theme.surfaceRaised
+                .overlay(
+                    GeometryReader { geo in
+                        LinearGradient(
+                            colors: [.clear, .white.opacity(0.06), .clear],
+                            startPoint: .leading, endPoint: .trailing)
+                        .frame(width: geo.size.width * 1.5)
+                        .offset(x: phase * geo.size.width * 1.5)
+                    }
+                )
+                .onAppear {
+                    withAnimation(.linear(duration: 1.1).repeatForever(autoreverses: false)) {
+                        phase = 1.2
+                    }
                 }
-            )
-            .onAppear {
-                withAnimation(.linear(duration: 1.1).repeatForever(autoreverses: false)) {
-                    phase = 1.2
-                }
-            }
-            .clipped()
+                .clipped()
+                .accessibilityLabel("Loading thumbnail")
+        }
     }
 }

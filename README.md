@@ -11,9 +11,18 @@ Built with SwiftUI + AppKit. Dark-mode first — *Final Cut Pro meets Lightroom*
 ## Features
 
 ### Projects-first workflow
-The app opens on a Home screen: **Create a New Project**, **Browse Existing Projects**, or **Video Browser**.
+The app opens on a Home screen: **Continue** the project you were last in, start a **New Project** (Film by default), open **All Projects**, or browse the whole **Library**.
 
-A project owns one or more **source folders** (SD card, SSD, internal or external drive). Those sources form a **pool** of available footage; the project itself is the **curated selection** you build from that pool. Sources can be nicknamed, and a project's sources are kept separate from the global browser's.
+A project owns one or more **source folders** (SD card, SSD, internal or external drive). Those sources form a **pool** of available footage; the project itself is the **curated selection** you pick from that pool. Sources can be nicknamed, and a project's sources are kept separate from the library's.
+
+Every project is four steps, in the order the work happens before the edit (⌘1–⌘4; the project remembers where you were):
+
+1. **Footage** — add the card or folder, then pick what belongs: ⊕/✓ on each clip, Add All, or select and Add. Clips on a disconnected drive sink to the end.
+2. **Log** — in a Film, Scenes & Takes (below), with the clips the reader was unsure of first. In other projects, flagged clips (To Review / Kept / Discarded) and clips by content, plus a one-click switch to film tools.
+3. **Sketch** — block out the cut (below).
+4. **Hand Off** — a file your editor opens directly, or renamed copies (below).
+
+**Read Footage** in the project header runs the free on-device pass (quality check, plus slates in a Film) on every clip not read yet. Rename, change type and delete live in the project's ⋯ menu and the sidebar; deleting asks first and is undoable.
 
 ### AI-assisted logging (two tiers)
 
@@ -23,16 +32,16 @@ A project owns one or more **source folders** (SD card, SSD, internal or externa
 - *Technical quality*: blur, shake severity, poor exposure, audio clipping, silence
 - *Content tags*: talking head (via Vision face detection), B-roll, in-motion, speaking vs silent
 
-**Stage B — Claude (optional, opt-in).** Sends 1–3 downsampled keyframes per clip to `claude-haiku-4-5` with Structured Outputs for richer content tagging and a short scene description. Gated to skip mistake footage and already-tagged clips, results cached by file fingerprint, and run only when you press **Enhance with AI** — so you control when credits are spent. The API key is stored in the macOS Keychain.
+**Stage B — Claude (optional, opt-in).** Sends 1–3 downsampled keyframes per clip to `claude-haiku-4-5` with Structured Outputs for richer content tagging and a short scene description. Gated to skip mistake footage and already-tagged clips, results cached by file fingerprint, and run only when you choose **Tag Content with Claude** in a project's ⋯ menu — so you control when credits are spent. The API key is stored in the macOS Keychain.
 
 All AI output is a **suggestion**, stored alongside the clip and always overridable by hand. "Discard" hides a clip from view; it never touches the file.
 
 ### Scenes & Takes (Film projects)
-Film projects get a **Scenes & Takes** tab that identifies each clip's scene and take — "1B T1" is Scene 1B, Take 1 — and groups, sorts, and names footage by it.
+In a Film, the **Log** step identifies each clip's scene and take — "1B T1" is Scene 1B, Take 1 — and groups, sorts, and names footage by it.
 
 - **Free, on-device reading, anchored on the clap.** The Vault finds the slate's clap in the audio, reads the board in the frames just before it (Vision text recognition), and listens to the callout just before it with on-device speech recognition — high-passed and gain-raised so a quiet 2nd AC on a camera scratch track is still heard, and phrase by phrase so nothing is lost when the speaker pauses. Fast callouts are understood as they're actually heard ("seem to see one" = scene 2C, take 1; "one K one" = 1K T1). Audio never leaves your Mac; without on-device speech, slates are read from the picture only.
 - **Tail slates.** If the start of a clip has nothing, the end is checked too, including upside-down tail slates.
-- **Cross-checked.** When the slate and the callout agree the clip is marked confident (a callout that drops the letter — "scene one, take two" for 1D — still counts as agreement); when they truly disagree it lands in **Needs Review** with both readings and one-click "Use slate" / "Use audio".
+- **Cross-checked.** When the slate and the callout agree the clip is marked confident (a callout that drops the letter — "scene one, take two" for 1D — still counts as agreement); when they truly disagree it lands in **Needs Your Eye** (at the top of the Log) with both readings and one-click "Use slate" / "Use audio".
 - **Shoot-level check.** Readings are checked against how the shoot names scenes and against the takes shot around them. If every confident scene has a letter, a bare "20" or "1" (a handwritten letter misread, or dropped from the call) is never marked confident: it goes to Needs Review, and when it matches the confirmed takes around it ("20" between 2B takes) it's offered — or, with matches on both sides, set — as that scene. Each clip you confirm helps its neighbours.
 - **Add-in scenes** like `1B2` (added after 1B) and letter-prefixed `A12` are understood when typed, read off the slate, or heard ("one B two, take one"), and sort naturally: 1B, 1B2, 1C.
 - A complete spoken callout outranks Claude's read of a soft board; Claude's differing read is kept as a note.
@@ -41,25 +50,45 @@ Film projects get a **Scenes & Takes** tab that identifies each clip's scene and
 - **Room tone.** Detected when it's called ("Room tone, thirty seconds…") or written on the slate, or set by hand. Each room tone is placed at one of the project's **Locations** with a note on where exactly it was recorded, and listed by location.
 - **Shot sizes.** Tag clips EWS / WS / MWS / MS / MCU / CU / ECU / OTS / POV / Two-Shot, or your own sizes — from the edit sheet or right-click (⌘/⇧-click to tag several at once).
 - **No slate?** Clips are marked *No Slate* and, once Claude has seen them, named from a short shot description ("No Slate — Wide street at night").
-- **Claude fallback (opt-in).** **Read Unclear Slates with AI** sends only the unsettled clips' frames + transcript to Claude, and shows the count before you spend credits.
-- **Sort & export.** *Sort by Scene/Take* reorders the project (and therefore NLE drag-out). *Export Renamed Copies…* copies clips into a folder you choose as `1B_T1_MCU.mov`, `2D_INS_Laptop-screen.mov`, `RoomTone_Kitchen.mov`, … with a `SlateLog.csv`. Names are in-app only — originals are never renamed, and the export never overwrites anything.
+- **Claude fallback (opt-in).** **Ask Claude about N unsure clips** sends only the unsettled clips' frames + transcript to Claude, and shows the count before you spend credits.
+- **Rate every take** Circled / Usable / NG — the star, right-click ▸ Rating, the detail panel, or ⌘K / ⇧⌘K. NG takes are left out of hand-offs (the file is never touched).
+- **Keyboard.** The **Log** menu: ⌘] / ⌘[ next / previous clip to check, ⌘E edit slate, ⌘K circle, ⇧⌘K NG, ⌘L location, ⌃1–9 shot size.
+- **Detail panel.** For a film clip it shows the scene/take with what the slate and the callout said, and sets rating, shot size and location.
 - Every reading is a suggestion: set or fix any clip by hand (type "1B T1" or "scene 1b take 1").
 
 ### Sketch (rough-edit blocking)
-Every project has a **Sketch** tab for blocking out the cut before you build it in your editor — not a player, a board of building blocks.
+Every project has a **Sketch** step for blocking out the cut before you build it in your editor — not a player, a board of building blocks.
 
 - **Pick the keepers.** Circle the best takes (★) in Scenes & Takes, the bin, or by right-click.
 - **Split into Scenes** makes one section per scene filled with its circled takes (or the latest take), plus its inserts — or start with an empty section.
 - **Arrange freely.** Drag blocks into any order and across sections: 1E before 1B, or interlace two scenes by reusing a take as often as you like (Duplicate). Every scene has its own colour, so interlacing reads at a glance.
 - **Swap Take** on any block tries another take of the same scene in place; **cards** stand in for titles, VO, or shots you still need; double-click a block for a note ("from 'I can't keep doing this'").
+- **Groups.** Bind shots that cut as one unit — a conversation's interlaced OTS coverage, an establishing B-roll run — into a named group (⌘G; quick names like Convo, Establishing, B-roll, Montage). A group moves as one block, collapses to a single block showing its shots' scene colours, takes shots dragged in or out, and breaks back up with Ungroup (⇧⌘G).
+- **Keyboard first.** Arrow keys move through blocks, ⌫ removes, ⌥⌘←/→ nudges a block, ⇧⌘N / ⌥⌘N add a section / card, ⌥⌘B hides the bin — all listed in the **Sketch** menu.
 - New sections appear at the top. Tick several sections to delete them at once (or ⌘⌫); the bin filters by scene, shot size, location, and circled takes.
 - Blocks are sized by clip length (or uniform), with section and total runtimes. Undo with ⌘Z.
-- **Hand off:** drag the whole sketch into your editor in order, **Copy Clips in Sketch Order…** (`001_1E_T2.mov`, `002_1B_T3.mov`, … so they sort into place), or export a numbered **shot list** CSV.
+- **Out:** **Drag to Editor** drops the whole sketch into your editor in order; the ⋯ menu copies clips in sketch order (`001_1E_T2.mov`, … so they sort into place) or exports a numbered **shot list** CSV; Hand Off can include the sketch as a sequence.
+
+### Hand Off (to Premiere Pro, DaVinci Resolve, Final Cut Pro)
+The last step saves one file your editor imports — no footage copied:
+
+- **Premiere Pro / DaVinci Resolve:** Final Cut Pro 7 XML. A bin per scene (plus Room Tone, No Slate, Needs Review), clips named `1B T1`, Scene / Take / Good (circled) in the logging columns, shot size and location as the log note.
+- **Final Cut Pro:** FCPXML 1.10. Keyword collections per scene, circled takes as Favorites, Scene and Take in FCP's own metadata fields. Validated against FCP's DTD.
+- Each clip carries its **real source timecode** — read from Sony's XAVC sidecar (`C2471M01.XML`, beside the clip or in the card's `M4ROOT/CLIP`) or a QuickTime timecode track — so the editor can relink and conform.
+- Include everything except NG, or circled takes only; optionally add the Sketch as a sequence with section markers.
+- Other ways: **Copy renamed files…** (`1B_T1_MCU.mov`, `2D_INS_Laptop-screen.mov`, `RoomTone_Kitchen.mov`, … with a `SlateLog.csv`; never overwrites), the Sketch in order, or its shot list. Originals are never renamed or moved.
+
+### Accessibility & keyboard
+- VoiceOver names every clip, take, block and icon button, with actions on Sketch blocks (Edit Note, Move Left/Right, Remove, Expand/Collapse).
+- Native list selection everywhere it matters: arrow keys, ⇧/⌘-click, ⌘A. Every library edit is undoable with ⌘Z.
+- All text clears WCAG AA contrast; Increase Contrast and Reduce Motion are honoured.
+- Toolbars adapt to the window (labels → icons → More menu) down to the 1040-pt minimum with the detail panel open.
+- The visual system is documented in [DESIGN.md](DESIGN.md).
 
 ### Browsing & review
 - **Grid**, **Timeline** (grouped by capture day), and **Map** (GPS-plotted) views
 - Stackable filters: media type, orientation, camera, format, date range, location, tags, content tags, quality flags, and AI-analysis state
-- Flagged-footage triage with bulk approve / discard
+- Flagged-footage triage with bulk keep / discard (in non-film projects' Log step)
 - Detail panel with full-res photo zoom, inline video playback, complete metadata, and manual tag editing
 - Finder-style multi-select (click / ⌘-click / ⇧-click / ⌘A)
 
@@ -115,11 +144,11 @@ App icons are generated from a single square PNG:
 
 ## Getting started
 
-1. Launch and choose **Create a New Project**.
-2. Add one or more source folders and give them nicknames.
-3. Open the project's **Source Media** tab to see everything in the pool.
-4. Select the clips you want and hit **Add to Project**.
-5. Press **Analyze** to run the free on-device pass.
+1. Launch and choose **New Project** (Film is the default).
+2. Add the camera card or folders you shot on, and give them nicknames.
+3. In **Footage**, pick the clips that belong — ⊕ on a clip, or **Add All**. They're read on this Mac as you add them (**Read Footage** catches any left).
+4. In **Log**, check the clips under **Needs Your Eye** (⌘] steps through them) and circle your keepers (⌘K).
+5. Block out the cut in **Sketch**, then **Hand Off** a file to your editor.
 
 Everything above works with no account, no key, and no network.
 
@@ -127,11 +156,11 @@ If a source folder can't be read, grant The Vault access under **System Settings
 
 ### Optional: enabling the Claude tier
 
-The **Enhance with AI** button adds richer content tags and scene descriptions. To use it:
+Claude adds richer content tags and scene descriptions, and reads slates the on-device pass couldn't settle. To use it:
 
 1. Create an API key at [console.anthropic.com](https://console.anthropic.com) → **API Keys**.
 2. In the app, press **⌘,** → **Claude API**, paste the key, and hit **Save Key**. It is stored in your macOS Keychain — never on disk in this repo or the app's index.
-3. Open a project and press **Enhance with AI**. The button shows exactly how many clips will be sent.
+3. In a project, choose **⋯ ▸ Tag Content with Claude**, or in a Film's Log **Ask Claude about N unsure clips**. Each shows exactly how many clips will be sent.
 
 > **API credits are billed separately from a Claude.ai Pro/Max subscription.** A chat subscription does not cover API usage — you need credit on the Anthropic Console under **Billing**. Cost is low: the app uses `claude-haiku-4-5`, sends only 1–3 small keyframes per clip, skips mistake footage, and caches results so a clip is never analyzed twice.
 

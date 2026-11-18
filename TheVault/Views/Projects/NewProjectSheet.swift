@@ -2,10 +2,10 @@
 //  NewProjectSheet.swift
 //  The Vault
 //
-//  Create a project and attach one or more source folders. Each source can be
-//  given a nickname, and duplicates (already-added folders) are rejected. All
-//  media in the chosen sources populates the project; AI analysis is NOT run
-//  automatically — the user triggers it later per selection / source / all.
+//  Create a project and attach one or more source folders (camera cards,
+//  drives). Each source can be given a nickname; duplicates are rejected. The
+//  project opens on its Footage step, where you pick which clips belong.
+//  Film is the default type — it turns on scenes & takes.
 //
 
 import SwiftUI
@@ -22,7 +22,7 @@ struct NewProjectSheet: View {
     }
 
     @State private var name = ""
-    @State private var type: ProjectType = .vlog
+    @State private var type: ProjectType = .film
     @State private var pending: [PendingSource] = []
     @State private var inlineMessage: String?
 
@@ -37,12 +37,12 @@ struct NewProjectSheet: View {
 
             if let inlineMessage {
                 Label(inlineMessage, systemImage: "exclamationmark.circle")
-                    .font(.caption).foregroundStyle(Theme.accent)
+                    .font(.caption).foregroundStyle(Theme.warning)
             }
 
             HStack {
                 Spacer()
-                Button("Cancel") { dismiss() }
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Create") { create() }
                     .buttonStyle(.borderedProminent)
                     .tint(Theme.accent)
@@ -58,22 +58,33 @@ struct NewProjectSheet: View {
     // MARK: Sections
 
     private var nameAndType: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Name").font(.caption).foregroundStyle(Theme.textSecondary)
-                TextField("e.g. Tokyo Vlog", text: $name)
-                    .textFieldStyle(.roundedBorder)
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Type").font(.caption).foregroundStyle(Theme.textSecondary)
-                Picker("Type", selection: $type) {
-                    ForEach(ProjectType.allCases, id: \.self) { t in
-                        Label(t.displayName, systemImage: t.symbolName).tag(t)
-                    }
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Name").font(.caption).foregroundStyle(Theme.textSecondary)
+                    TextField(type == .film ? "Film title" : "e.g. Tokyo Trip", text: $name)
+                        .textFieldStyle(.roundedBorder)
                 }
-                .labelsHidden().frame(width: 150)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Type").font(.caption).foregroundStyle(Theme.textSecondary)
+                    Picker("Type", selection: $type) {
+                        ForEach(ProjectType.allCases, id: \.self) { t in
+                            Label(t.displayName, systemImage: t.symbolName).tag(t)
+                        }
+                    }
+                    .labelsHidden().frame(width: 150)
+                }
             }
+            Text(typeExplanation)
+                .font(.caption).foregroundStyle(Theme.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private var typeExplanation: String {
+        type == .film
+            ? "Film reads each clip's slate and spoken callout into scenes and takes (1B T1), and adds circled takes, the Sketch and hand-off to your editor."
+            : "Flags shaky, blurry and accidental clips and groups them by content. You can switch a project to Film any time."
     }
 
     private var sourcesSection: some View {
@@ -86,13 +97,13 @@ struct NewProjectSheet: View {
             }
 
             if pending.isEmpty {
-                Text("Add one or more folders (SD card, SSD, drive). Their photos & videos will populate the project.")
+                Text("Add the camera card or folders you shot on. You'll pick which clips belong in the project next — you can also add sources later.")
                     .font(.caption).foregroundStyle(Theme.textTertiary)
             } else {
                 VStack(spacing: 6) {
                     ForEach($pending) { $source in
                         HStack(spacing: 8) {
-                            Image(systemName: "folder").foregroundStyle(Theme.accent)
+                            Image(systemName: "folder").foregroundStyle(Theme.textSecondary)
                             VStack(alignment: .leading, spacing: 1) {
                                 TextField("Nickname", text: $source.nickname)
                                     .textFieldStyle(.roundedBorder)
@@ -103,6 +114,8 @@ struct NewProjectSheet: View {
                                 pending.removeAll { $0.id == source.id }
                             } label: { Image(systemName: "xmark.circle.fill") }
                                 .buttonStyle(.plain).foregroundStyle(Theme.textTertiary)
+                                .help("Remove this source")
+                                .accessibilityLabel("Remove \(source.url.lastPathComponent)")
                         }
                         .padding(8)
                         .cardBackground(Theme.surfaceRaised)
@@ -143,6 +156,7 @@ struct NewProjectSheet: View {
                             label: source.nickname.trimmingCharacters(in: .whitespaces),
                             ownerProject: project.id)
         }
+        store.setLastStep("footage", for: project.id)
         store.sidebarSelection = .project(project.id)
         store.viewMode = .grid
         store.route = .browser

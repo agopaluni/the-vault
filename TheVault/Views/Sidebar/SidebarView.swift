@@ -15,6 +15,7 @@ struct SidebarView: View {
     @State private var showNewProject = false
     @State private var renamingSource: Source?
     @State private var renameText = ""
+    @State private var projectAction: ProjectAction?
 
     var body: some View {
         List(selection: Binding(
@@ -34,6 +35,7 @@ struct SidebarView: View {
             handleFolderDrop(providers); return true
         }
         .sheet(isPresented: $showNewProject) { NewProjectSheet() }
+        .projectActions($projectAction)
         .sheet(item: $renamingSource) { source in
             RenameSourceSheet(source: source, text: $renameText) { newName in
                 store.renameSource(source.id, to: newName)
@@ -45,10 +47,12 @@ struct SidebarView: View {
 
     private var librarySection: some View {
         Section("Library") {
+            // Library counts exclude footage that lives only inside a project.
+            let library = store.libraryItems
             row(.allMedia, title: "All Media", symbol: "photo.stack",
-                count: store.items.count)
+                count: library.count)
             row(.untagged, title: "Untagged", symbol: "tag.slash",
-                count: store.items.filter { $0.tagIDs.isEmpty }.count)
+                count: library.filter { $0.tagIDs.isEmpty }.count)
         }
     }
 
@@ -97,6 +101,7 @@ struct SidebarView: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(Theme.textSecondary)
                 .help("New project")
+                .accessibilityLabel("New Project")
             }
         }
     }
@@ -118,14 +123,17 @@ struct SidebarView: View {
     }
 
     private var sidebarFooter: some View {
+        // Quiet: amber is saved for each screen's one next step.
         Button {
             SourcePicker.present(into: store)
         } label: {
-            Label("Add Source", systemImage: "plus.rectangle.on.folder")
+            Label(store.currentProjectID == nil ? "Add Source" : "Add Footage to Project",
+                  systemImage: "plus.rectangle.on.folder")
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent)
-        .tint(Theme.accent)
+        .buttonStyle(.bordered)
+        .help(store.currentProjectID == nil ? "Add a folder or card to the library"
+                                            : "Add a folder or card to this project")
         .padding(10)
     }
 
@@ -140,7 +148,7 @@ struct SidebarView: View {
                 Text("\(count)").font(.caption).foregroundStyle(Theme.textTertiary)
             }
         } icon: {
-            Image(systemName: symbol).foregroundStyle(Theme.accent)
+            Image(systemName: symbol).foregroundStyle(Theme.textSecondary)
         }
         .tag(selection)
     }
@@ -160,10 +168,7 @@ struct SidebarView: View {
     }
 
     private func projectContextMenu(_ project: Project) -> some View {
-        Group {
-            Button("Rename") { /* inline rename handled in detail; placeholder */ }
-            Button("Delete Project", role: .destructive) { store.deleteProject(project.id) }
-        }
+        ProjectMenuItems(project: project, pending: $projectAction)
     }
 
     private func handleFolderDrop(_ providers: [NSItemProvider]) {
@@ -173,7 +178,7 @@ struct SidebarView: View {
                 var isDir: ObjCBool = false
                 guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir),
                       isDir.boolValue else { return }
-                DispatchQueue.main.async { store.addSource(url: url) }
+                DispatchQueue.main.async { store.addSourcesInContext([url]) }
             }
         }
     }
@@ -203,7 +208,7 @@ private struct SourceRow: View {
             }
         } icon: {
             Image(systemName: source.mediaType.symbolName)
-                .foregroundStyle(source.isAvailable ? Theme.accent : Theme.offline)
+                .foregroundStyle(source.isAvailable ? Theme.textSecondary : Theme.offline)
         }
         .opacity(source.isAvailable ? 1 : 0.55)
     }

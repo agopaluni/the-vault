@@ -30,6 +30,9 @@ struct DetailPanel: View {
                             .background(Color.black)
                             .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius))
 
+                        if let pid = filmProjectID(for: item) {
+                            FilmInspector(item: item, projectID: pid)
+                        }
                         AnalysisSection(item: item)
                         ContentTagEditor(item: item)
                         TagEditor(item: item)
@@ -46,6 +49,13 @@ struct DetailPanel: View {
             }
         }
         .background(Theme.surface)
+    }
+
+    /// The film project on screen, when this clip is a video in it.
+    private func filmProjectID(for item: MediaItem) -> UUID? {
+        guard item.kind == .video, let pid = store.currentProjectID,
+              store.project(pid)?.type == .film, item.projectIDs.contains(pid) else { return nil }
+        return pid
     }
 
     private var header: some View {
@@ -67,6 +77,7 @@ struct DetailPanel: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(Theme.textSecondary)
                 .help("Close panel")
+                .accessibilityLabel("Close detail panel")
         }
         .padding(12)
     }
@@ -75,13 +86,95 @@ struct DetailPanel: View {
         HStack {
             Button {
                 NSWorkspace.shared.reveal([item.url])
-            } label: { Label("Reveal", systemImage: "magnifyingglass") }
+            } label: { Label("Reveal in Finder", systemImage: "folder") }
             Button {
                 NSPasteboard.general.writeFileURLs([item.url])
             } label: { Label("Copy Path", systemImage: "doc.on.clipboard") }
         }
         .buttonStyle(.bordered)
         .controlSize(.small)
+    }
+}
+
+// MARK: - Film inspector (scene/take, rating, shot size, location)
+
+private struct FilmInspector: View {
+    @EnvironmentObject private var store: LibraryStore
+    let item: MediaItem
+    let projectID: UUID
+    @State private var editing = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.editorName).font(.title3.weight(.semibold)).foregroundStyle(Theme.textPrimary)
+                    Text(statusLine).font(.caption).foregroundStyle(statusColor)
+                }
+                Spacer()
+                Button("Edit Slate…") { editing = true }
+                    .controlSize(.small)
+                    .help("Scene & take, insert, room tone or no slate (⌘E)")
+            }
+            if let slate = item.slate, item.slateOverride == nil,
+               slate.visualReading != nil || slate.audioReading != nil {
+                HStack(spacing: 10) {
+                    if let v = slate.visualReading { Label("Slate \(v.label)", systemImage: "camera.viewfinder") }
+                    if let a = slate.audioReading { Label("Heard \(a.label)", systemImage: "waveform") }
+                }
+                .font(.caption).foregroundStyle(Theme.textSecondary)
+            }
+
+            Picker("Rating", selection: Binding(get: { item.keeper },
+                                                set: { store.setKeeper($0, for: [item.id]) })) {
+                ForEach(Keeper.allCases) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .help("Circled takes are marked for your editor; NG takes are left out of hand-offs")
+
+            HStack(spacing: 10) {
+                Picker("Shot", selection: Binding(get: { item.shotSize ?? "" },
+                                                  set: { store.setShotSize($0.isEmpty ? nil : $0, for: [item.id]) })) {
+                    Text("None").tag("")
+                    ForEach(store.shotSizes(for: projectID), id: \.self) { Text($0).tag($0) }
+                    if let size = item.shotSize, !store.shotSizes(for: projectID).contains(size) { Text(size).tag(size) }
+                }
+                Picker("Location", selection: Binding(get: { item.filmLocation ?? "" },
+                                                      set: { store.setFilmLocation($0.isEmpty ? nil : $0, for: [item.id], in: projectID) })) {
+                    Text("None").tag("")
+                    ForEach(store.locations(for: projectID), id: \.self) { Text($0).tag($0) }
+                }
+                .disabled(store.locations(for: projectID).isEmpty)
+                .help(store.locations(for: projectID).isEmpty ? "Add locations from the Log step's Locations button" : "Where this was shot")
+            }
+            .controlSize(.small)
+        }
+        .padding(12)
+        .cardBackground(Theme.surfaceRaised)
+        .sheet(isPresented: $editing) {
+            SlateEditSheet(item: item, projectID: projectID,
+                           initialKind: item.isRoomTone ? .roomTone : item.isInsert ? .insert : item.isNoSlate ? .noSlate : .sceneTake) {
+                store.setSlateOverride($0, for: [item.id])
+            }
+            .environmentObject(store)
+        }
+    }
+
+    private var statusLine: String {
+        if item.slateOverride != nil { return "Set by you" }
+        switch item.effectiveSlateStatus {
+        case .detected?: return "Read from the footage"
+        case .needsReview?: return item.slate?.reviewNote ?? "Needs your eye"
+        case .noSlate?: return "No slate found"
+        case .roomTone?: return "Room tone"
+        case .insert?: return "Insert"
+        case nil: return "Not read yet"
+        default: return ""
+        }
+    }
+
+    private var statusColor: Color {
+        item.slateOverride == nil && item.effectiveSlateStatus == .needsReview ? Theme.warning : Theme.textTertiary
     }
 }
 

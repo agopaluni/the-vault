@@ -11,6 +11,8 @@ import SwiftUI
 struct MediaContextMenu: View {
     @EnvironmentObject private var store: LibraryStore
     let item: MediaItem
+    /// Off where the surrounding view has its own Add/Remove (the Footage step).
+    var showsMembership = true
 
     /// Items the action applies to: the current selection if `item` is part of
     /// it, otherwise just `item`.
@@ -33,19 +35,23 @@ struct MediaContextMenu: View {
             if store.tags.isEmpty { Text("No tags yet") }
         }
 
-        if !store.projects.isEmpty {
-            Menu("Add to Project") {
-                ForEach(store.projects) { project in
-                    Button(project.name) {
-                        store.addItems(targetIDs, toProject: project.id)
+        if showsMembership {
+            if let pid = store.currentProjectID {
+                // Inside a project: only what applies to this project.
+                if item.projectIDs.contains(pid) {
+                    Button("Remove from \(store.project(pid)?.type == .film ? "Film" : "Project")") {
+                        store.removeItems(targetIDs, fromProject: pid)
                     }
                 }
-            }
-        }
-
-        if case .project(let pid) = store.sidebarSelection {
-            Button("Remove from Project", role: .destructive) {
-                store.removeItems(targetIDs, fromProject: pid)
+            } else if !store.projects.isEmpty {
+                Menu("Add to Project") {
+                    ForEach(store.projects) { project in
+                        Button(project.name) {
+                            store.addItems(targetIDs, toProject: project.id)
+                        }
+                        .disabled(targetIDs.allSatisfy { store.item($0)?.projectIDs.contains(project.id) == true })
+                    }
+                }
             }
         }
 

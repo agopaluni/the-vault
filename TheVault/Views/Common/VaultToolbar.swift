@@ -27,32 +27,29 @@ struct VaultToolbar: ToolbarContent {
             } label: {
                 Label("Add Source", systemImage: "plus.rectangle.on.folder")
             }
-            .help("Add a source folder from any mounted volume")
+            .help(store.currentProjectID == nil ? "Add a folder or card to the library"
+                                                : "Add a folder or card to this project")
         }
 
+        // Grid / timeline / map, sort and analyze are for browsing the library;
+        // a project has its own steps.
         ToolbarItem(placement: .principal) {
-            Picker("View", selection: $store.viewMode) {
-                ForEach(BrowserViewMode.allCases) { mode in
-                    Image(systemName: mode.symbolName)
-                        .help(mode.rawValue)
-                        .tag(mode)
-                }
-            }
-            .pickerStyle(.segmented)
-            .frame(width: 140)
+            if store.currentProjectID == nil { viewPicker }
         }
 
         ToolbarItemGroup(placement: .primaryAction) {
-            analyzeMenu
-            sortMenu
+            if store.currentProjectID == nil {
+                analyzeMenu
+                sortMenu
+            }
 
             Button {
                 NSWorkspace.shared.reveal(store.selectedURLs)
             } label: {
-                Label("Reveal in Finder", systemImage: "magnifyingglass")
+                Label("Reveal in Finder", systemImage: "folder")
             }
             .disabled(store.selection.isEmpty)
-            .help("Reveal selected files in Finder")
+            .help("Show the selected files in Finder")
 
             Button {
                 NSPasteboard.general.writeFileURLs(store.selectedURLs)
@@ -60,8 +57,21 @@ struct VaultToolbar: ToolbarContent {
                 Label("Copy Paths", systemImage: "doc.on.clipboard")
             }
             .disabled(store.selection.isEmpty)
-            .help("Copy file paths of selected media to the clipboard")
+            .help("Copy the selected files' paths to the clipboard")
         }
+    }
+
+    private var viewPicker: some View {
+        Picker("View", selection: $store.viewMode) {
+            ForEach(BrowserViewMode.allCases) { mode in
+                Image(systemName: mode.symbolName)
+                    .help(mode.rawValue)
+                    .accessibilityLabel(mode.rawValue)
+                    .tag(mode)
+            }
+        }
+        .pickerStyle(.segmented)
+        .frame(width: 140)
     }
 
     private var analyzeMenu: some View {

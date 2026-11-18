@@ -2,9 +2,9 @@
 //  HomeView.swift
 //  The Vault
 //
-//  Projects-first landing screen. On launch the app opens here with three
-//  choices: create a new project, browse existing projects, or open the full
-//  video browser.
+//  Projects-first landing screen. The first choice is the project you were
+//  last working in; then start a new one, open another, or browse the whole
+//  library.
 //
 
 import SwiftUI
@@ -31,38 +31,62 @@ struct HomeView: View {
         VStack(spacing: 28) {
             VStack(spacing: 6) {
                 Image(systemName: "film.stack")
-                    .font(.system(size: 48))
-                    .foregroundStyle(Theme.accent)
+                    .font(.system(size: 44))
+                    .foregroundStyle(Theme.textSecondary)
+                    .accessibilityHidden(true)
                 Text("The Vault")
                     .font(.system(size: 34, weight: .bold))
                     .foregroundStyle(Theme.textPrimary)
-                Text("Media organization for filmmakers")
+                Text("Sort, log and hand off your shoot — before the edit.")
                     .font(.callout)
                     .foregroundStyle(Theme.textTertiary)
             }
 
             VStack(spacing: 12) {
-                HomeButton(title: "Create a New Project",
-                           subtitle: "Add sources and start logging",
+                // The one obvious next step: pick up where you left off.
+                if let last = store.lastProject {
+                    HomeButton(title: "Continue “\(last.name)”",
+                               subtitle: continueSubtitle(last),
+                               symbol: last.type.symbolName,
+                               prominent: true) { open(last) }
+                        .keyboardShortcut(.defaultAction)
+                }
+
+                HomeButton(title: "New Project",
+                           subtitle: "Add a camera card or folder and start logging",
                            symbol: "plus.rectangle.on.folder",
-                           prominent: true) { showNewProject = true }
+                           prominent: store.lastProject == nil) { showNewProject = true }
+                    .keyboardShortcut("n", modifiers: .command)
 
-                HomeButton(title: "Browse Existing Projects",
-                           subtitle: store.projects.isEmpty ? "No projects yet"
-                                                            : "\(store.projects.count) project\(store.projects.count == 1 ? "" : "s")",
-                           symbol: "square.grid.2x2",
-                           disabled: store.projects.isEmpty) { browsingProjects = true }
+                if !store.projects.isEmpty {
+                    HomeButton(title: "All Projects",
+                               subtitle: "\(store.projects.count) project\(store.projects.count == 1 ? "" : "s")",
+                               symbol: "square.grid.2x2") { browsingProjects = true }
+                }
 
-                HomeButton(title: "Video Browser",
-                           subtitle: "Browse all indexed media",
+                HomeButton(title: "Library",
+                           subtitle: "Browse every clip you've added, outside projects",
                            symbol: "photo.stack") {
                     store.sidebarSelection = .allMedia
                     store.route = .browser
                 }
             }
-            .frame(width: 380)
+            .frame(width: 400)
         }
         .padding(40)
+    }
+
+    private func continueSubtitle(_ project: Project) -> String {
+        var parts = [project.type.displayName, "\(project.itemCount) clip\(project.itemCount == 1 ? "" : "s")"]
+        if let step = store.lastStep(for: project.id).flatMap(ProjectView.Step.init(rawValue:)) {
+            parts.append("on \(step.title)")
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private func open(_ project: Project) {
+        store.sidebarSelection = .project(project.id)
+        store.route = .browser
     }
 }
 
@@ -80,7 +104,7 @@ private struct HomeButton: View {
                 Image(systemName: symbol)
                     .font(.title2)
                     .frame(width: 30)
-                    .foregroundStyle(prominent ? Theme.background : Theme.accent)
+                    .foregroundStyle(prominent ? Theme.background : Theme.textSecondary)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.headline)
                     Text(subtitle).font(.caption)
@@ -107,6 +131,11 @@ private struct HomeButton: View {
 private struct ProjectBrowseView: View {
     @EnvironmentObject private var store: LibraryStore
     let onBack: () -> Void
+    @State private var projectAction: ProjectAction?
+    @State private var showNewProject = false
+
+    /// Most recently edited first.
+    private var projects: [Project] { store.projects.sorted { $0.updatedAt > $1.updatedAt } }
 
     // Packed, left-aligned adaptive grid: more columns on wider windows, tight
     // even gaps, no oversized cards.
@@ -119,15 +148,23 @@ private struct ProjectBrowseView: View {
             Divider().overlay(Theme.stroke)
             ScrollView {
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
-                    ForEach(store.projects) { project in
+                    ForEach(projects) { project in
                         Button { open(project) } label: { ProjectCard(project: project) }
                             .buttonStyle(.plain)
+                            .contextMenu {
+                                Button("Open") { open(project) }
+                                Divider()
+                                ProjectMenuItems(project: project, pending: $projectAction)
+                            }
                     }
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
             }
         }
+        .projectActions($projectAction)
+        .sheet(isPresented: $showNewProject) { NewProjectSheet() }
+        .onChange(of: store.projects.isEmpty) { if $0 { onBack() } }
     }
 
     private var header: some View {
@@ -137,15 +174,14 @@ private struct ProjectBrowseView: View {
             Spacer()
             Text("Projects").font(.headline).foregroundStyle(Theme.textPrimary)
             Spacer()
-            Text("\(store.projects.count)").font(.headline).foregroundStyle(Theme.textTertiary)
-                .frame(minWidth: 44, alignment: .trailing)
+            Button { showNewProject = true } label: { Label("New Project", systemImage: "plus") }
+                .controlSize(.small)
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
     }
 
     private func open(_ project: Project) {
         store.sidebarSelection = .project(project.id)
-        store.viewMode = .grid
         store.route = .browser
     }
 }
@@ -156,7 +192,12 @@ private struct ProjectCard: View {
     @State private var cover: NSImage?
 
     private var members: [MediaItem] { store.items(inProject: project.id) }
-    private var flagged: Int { members.filter { !$0.qualityFlags.isEmpty }.count }
+    /// What's waiting: clips to check in a film, unreviewed flags otherwise.
+    private var waiting: Int {
+        project.type == .film
+            ? members.filter { $0.kind == .video && $0.effectiveSlateStatus == .needsReview }.count
+            : members.filter { !$0.qualityFlags.isEmpty && $0.effectiveReviewState == .unreviewed }.count
+    }
     private var accent: Color { Color(hex: project.type.accentHex) ?? Theme.accent }
 
     var body: some View {
@@ -174,16 +215,18 @@ private struct ProjectCard: View {
                 HStack(spacing: 6) {
                     Label(project.type.displayName, systemImage: project.type.symbolName)
                         .labelStyle(.titleAndIcon)
-                    Text("· \(project.itemCount)")
+                    Text("· \(project.itemCount) clip\(project.itemCount == 1 ? "" : "s")")
                     Spacer()
-                    if flagged > 0 {
-                        Label("\(flagged)", systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(Theme.accent)
+                    if waiting > 0 {
+                        Text(project.type == .film ? "\(waiting) to check" : "\(waiting) flagged")
+                            .foregroundStyle(Theme.warning)
                     }
                 }
                 .font(.caption2)
                 .foregroundStyle(Theme.textTertiary)
                 .lineLimit(1)
+                Text("Edited \(project.updatedAt.formatted(.relative(presentation: .named)))")
+                    .font(.caption2).foregroundStyle(Theme.textTertiary)
             }
             .padding(10)
         }

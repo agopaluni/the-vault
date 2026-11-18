@@ -202,7 +202,7 @@ struct AnalysisSection: View {
                     FlowLayout(spacing: 6) {
                         ForEach(Array(analysis.flags).sorted { $0.rawValue < $1.rawValue }, id: \.self) { flag in
                             chip(flag.displayName, symbol: flag.symbolName,
-                                 color: flag.isMistake ? .red : Theme.accent)
+                                 color: flag.isMistake ? Theme.danger : Theme.warning)
                         }
                     }
                 } else {

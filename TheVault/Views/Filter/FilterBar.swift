@@ -16,7 +16,8 @@ struct FilterBar: View {
     @State private var draftEnd = Date()
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        // Scrolls sideways in a narrow window; the trailing fade shows there's more.
+        ScrollView(.horizontal, showsIndicators: true) {
             HStack(spacing: 10) {
                 mediaTypePicker
                 orientationMenu
@@ -41,7 +42,15 @@ struct FilterBar: View {
                 }
             }
             .padding(.horizontal, 14)
+            .padding(.trailing, 24)          // room to scroll the last control clear of the fade
             .padding(.vertical, 9)
+        }
+        .overlay(alignment: .trailing) {
+            LinearGradient(colors: [Theme.surface.opacity(0), Theme.surface],
+                           startPoint: .leading, endPoint: .trailing)
+                .frame(width: 32)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
         .background(Theme.surface)
     }

@@ -90,6 +90,7 @@ struct MapBrowserView: View {
 }
 
 private struct MapPin: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let item: MediaItem
     let isSelected: Bool
 
@@ -99,7 +100,10 @@ private struct MapPin: View {
             .foregroundStyle(isSelected ? Theme.accent : .white, Theme.background)
             .background(Circle().fill(isSelected ? Theme.accent : Theme.surface).padding(3))
             .shadow(radius: 2)
-            .scaleEffect(isSelected ? 1.3 : 1.0)
-            .animation(.spring(response: 0.3), value: isSelected)
+            // Reduce Motion: the colour change alone marks selection.
+            .scaleEffect(isSelected && !reduceMotion ? 1.3 : 1.0)
+            .animation(reduceMotion ? nil : .spring(response: 0.3), value: isSelected)
+            .accessibilityLabel(item.displayName)
+            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 }

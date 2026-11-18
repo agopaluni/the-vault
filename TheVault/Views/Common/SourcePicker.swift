@@ -20,12 +20,13 @@ enum SourcePicker {
         panel.allowsMultipleSelection = true
         panel.message = "Choose folders on any mounted volume — SD card, SSD, internal or external drive."
 
+        if let pid = store.currentProjectID, let name = store.project(pid)?.name {
+            panel.message = "Add a card or folder to “\(name)”. Your files stay where they are."
+        }
         panel.begin { response in
             guard response == .OK else { return }
-            for url in panel.urls {
-                let suggested = suggestedLabel(for: url)
-                store.addSource(url: url, label: suggested)
-            }
+            // Into the open project when you're in one; otherwise the library.
+            store.addSourcesInContext(panel.urls)
         }
     }
 
