@@ -190,6 +190,7 @@ common_build = f'''\t\t\t\tASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 \t\t\t\tINFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.photography";
 \t\t\t\tINFOPLIST_KEY_NSHumanReadableCopyright = "";
 \t\t\t\tINFOPLIST_KEY_NSPrincipalClass = NSApplication;
+\t\t\t\tINFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "The Vault listens to the start and end of clips on-device to read slate callouts like \\"Scene 1B, take 1\\". Audio never leaves your Mac.";
 \t\t\t\tMARKETING_VERSION = 1.0;
 \t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = {BUNDLE_ID};
 \t\t\t\tPRODUCT_NAME = "{TARGET}";

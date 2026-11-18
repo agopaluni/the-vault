@@ -103,6 +103,17 @@ struct MediaItem: Identifiable, Codable, Hashable {
     var userContentTags: Set<ContentTag>?       // tags the user added by hand
     var suppressedContentTags: Set<ContentTag>? // AI tags the user removed
 
+    // Scene / take (Film projects). `slate` is the detected suggestion;
+    // `slateOverride` is the user's decision and always wins.
+    var slate: SlateInfo?
+    var slateOverride: SlateOverride?
+    /// Shot size the user assigned ("MCU", "WS", or a custom one).
+    var shotSize: String?
+    /// A circled ("keeper") take, picked by the user.
+    var isCircled: Bool?
+    /// Where it was shot — one of the project's Locations (not GPS).
+    var filmLocation: String?
+
     // Bookkeeping
     var indexedAt: Date
 
@@ -153,6 +164,11 @@ struct MediaItem: Identifiable, Codable, Hashable {
          reviewState: ReviewState? = nil,
          userContentTags: Set<ContentTag>? = nil,
          suppressedContentTags: Set<ContentTag>? = nil,
+         slate: SlateInfo? = nil,
+         slateOverride: SlateOverride? = nil,
+         shotSize: String? = nil,
+         isCircled: Bool? = nil,
+         filmLocation: String? = nil,
          indexedAt: Date = Date()) {
         self.id = id
         self.sourceID = sourceID
@@ -179,6 +195,11 @@ struct MediaItem: Identifiable, Codable, Hashable {
         self.reviewState = reviewState
         self.userContentTags = userContentTags
         self.suppressedContentTags = suppressedContentTags
+        self.slate = slate
+        self.slateOverride = slateOverride
+        self.shotSize = shotSize
+        self.isCircled = isCircled
+        self.filmLocation = filmLocation
         self.indexedAt = indexedAt
     }
 
@@ -233,4 +254,86 @@ extension MediaItem {
 
     var qualityFlags: Set<QualityFlag> { analysis?.flags ?? [] }
     var isDiscarded: Bool { effectiveReviewState == .discarded }
+}
+
+// MARK: - Scene / take
+
+extension MediaItem {
+    /// The user's override wins; otherwise the detected scene/take (if any).
+    var effectiveSceneTake: SceneTake? {
+        switch slateOverride {
+        case .sceneTake(let st): return st
+        case .noSlate, .roomTone, .insert: return nil
+        case nil: return slate?.status == .roomTone ? nil : slate?.sceneTake
+        }
+    }
+
+    /// Effective slate status after applying the user's override.
+    var effectiveSlateStatus: SlateStatus? {
+        switch slateOverride {
+        case .sceneTake: return .detected
+        case .noSlate: return .noSlate
+        case .roomTone: return .roomTone
+        case .insert: return .insert
+        case nil: return slate?.status
+        }
+    }
+
+    var isNoSlate: Bool { effectiveSlateStatus == .noSlate }
+
+    /// The project location this clip is filed under (room tone keeps its own).
+    var effectiveLocation: String? { roomTone?.location ?? filmLocation }
+    var isRoomTone: Bool { effectiveSlateStatus == .roomTone }
+    var isInsert: Bool { effectiveSlateStatus == .insert }
+
+    var insert: InsertInfo? {
+        if case .insert(let info) = slateOverride { return info }
+        return nil
+    }
+
+    /// The scene this clip belongs to — a take's scene or an insert's.
+    var effectiveScene: String? { effectiveSceneTake?.scene ?? insert?.scene }
+
+    /// Location + note once the user has placed this room tone (nil if it was
+    /// only detected and not yet placed).
+    var roomTone: RoomToneInfo? {
+        if case .roomTone(let info) = slateOverride { return info }
+        return nil
+    }
+
+    /// True if slate detection hasn't run on this exact file yet (video only).
+    var needsSlateDetection: Bool {
+        guard kind == .video else { return false }
+        guard let slate else { return true }
+        return slate.fileFingerprint != analysisFingerprint
+            || (slate.detectorVersion ?? 1) < SlateInfo.currentDetectorVersion
+    }
+
+    /// Short description of the shot itself, used to name clips with no slate.
+    var shotDescription: String? {
+        let d = slate?.shotDescription ?? analysis?.sceneDescription
+        guard let d, !d.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        return d
+    }
+
+    /// How the clip is named in the app: "1B T1", "No Slate — Wide street,
+    /// night", or the original filename. The file on disk is never renamed.
+    var displayName: String {
+        switch effectiveSlateStatus {
+        case .detected?, .needsReview?:
+            if let st = effectiveSceneTake { return st.label }
+        case .noSlate?:
+            if let d = shotDescription { return "No Slate — \(d)" }
+        case .roomTone?:
+            if let loc = roomTone?.location, !loc.isEmpty { return "Room Tone — \(loc)" }
+            return "Room Tone"
+        case .insert?:
+            if let insert { return insert.label }
+        case nil:
+            break
+        }
+        return filename
+    }
+
+    var hasDisplayName: Bool { displayName != filename }
 }

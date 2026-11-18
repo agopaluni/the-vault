@@ -61,6 +61,16 @@ struct Project: Identifiable, Codable, Hashable {
     /// Ordered member item IDs — order is meaningful (reorderable in project view).
     var orderedItemIDs: [UUID]
 
+    /// Shooting locations (Film projects), used to place room-tone recordings.
+    /// Optional so index files written before this existed still decode.
+    var locations: [String]?
+
+    /// Shot sizes offered for tagging; nil means the defaults (ShotSize.defaults).
+    var shotSizes: [String]?
+
+    /// The rough-edit sketch (Sketch tab). nil until the user starts one.
+    var sketch: TimelineSketch?
+
     var createdAt: Date
     var updatedAt: Date
 

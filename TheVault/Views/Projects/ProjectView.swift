@@ -22,8 +22,16 @@ struct ProjectView: View {
         case sourceMedia = "Source Media"
         case flagged = "Flagged"
         case content = "By Content"
+        case slates = "Scenes & Takes"
+        case sketch = "Sketch"
         var id: String { rawValue }
     }
+
+    /// Scenes & Takes only applies to Film projects.
+    private var modes: [Mode] {
+        Mode.allCases.filter { $0 != .slates || project?.type == .film }
+    }
+    private var isFilm: Bool { project?.type == .film }
     @State private var mode: Mode = .all
     @State private var renamingSource: Source?
     @State private var renameText = ""
@@ -76,6 +84,10 @@ struct ProjectView: View {
             }
         case .content:
             if items.isEmpty { emptyState } else { ContentGroupView(items: items) }
+        case .slates:
+            if items.isEmpty { emptyState } else { SlatesView(projectID: projectID) }
+        case .sketch:
+            if items.isEmpty { emptyState } else { SketchView(projectID: projectID) }
         }
     }
 
@@ -97,16 +109,20 @@ struct ProjectView: View {
                 }
                 Spacer()
                 if store.selection.isEmpty {
-                    let toAnalyze = store.analyzableCount(Set(items.map(\.id)), force: false)
+                    let ids = Set(items.map(\.id))
+                    let toAnalyze = store.analyzableCount(ids, force: false)
+                        + (isFilm ? store.slateDetectableItems(ids, force: false).count : 0)
                     Button {
-                        store.analyze(Set(items.map(\.id)), force: false)
+                        store.analyze(ids, force: false)
+                        // Film projects also read slates (scene/take) on-device.
+                        if isFilm { store.detectSlates(ids) }
                     } label: {
                         Label(toAnalyze > 0 ? "Analyze (\(toAnalyze))" : "Analyzed",
                               systemImage: "wand.and.stars")
                     }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
-                        .disabled(store.isAnalyzing || toAnalyze == 0)
+                        .disabled(store.isAnalyzing || store.isDetectingSlates || toAnalyze == 0)
                     enhanceButton
                     projectMenu
                 }
@@ -118,7 +134,7 @@ struct ProjectView: View {
             }
             sourcesBar
             Picker("Mode", selection: $mode) {
-                ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
+                ForEach(modes) { Text($0.rawValue).tag($0) }
             }
             .pickerStyle(.segmented)
         }
@@ -538,7 +554,10 @@ private struct FlaggedRow: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Text(item.filename).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                    Text(item.displayName).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                    if item.hasDisplayName {
+                        Text(item.filename).font(.caption).foregroundStyle(Theme.textTertiary).lineLimit(1)
+                    }
                     if item.isDiscarded {
                         Text("Discarded").font(.caption2)
                             .padding(.horizontal, 5).padding(.vertical, 1)
@@ -623,7 +642,8 @@ private struct ContentGroupView: View {
     }
 }
 
-/// A single ordered project row: thumbnail + filename + key metadata.
+/// A single ordered project row: thumbnail + in-app name (scene/take when
+/// known, original filename beside it) + key metadata.
 private struct ProjectRow: View {
     @EnvironmentObject private var store: LibraryStore
     let item: MediaItem
@@ -639,7 +659,12 @@ private struct ProjectRow: View {
             .clipShape(RoundedRectangle(cornerRadius: 4))
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.filename).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(item.displayName).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                    if item.hasDisplayName {
+                        Text(item.filename).font(.caption).foregroundStyle(Theme.textTertiary).lineLimit(1)
+                    }
+                }
                 HStack(spacing: 8) {
                     Label(item.kind.displayName, systemImage: item.kind == .video ? "video" : "photo")
                     if let d = item.formattedDuration { Text(d) }

@@ -27,6 +27,35 @@ A project owns one or more **source folders** (SD card, SSD, internal or externa
 
 All AI output is a **suggestion**, stored alongside the clip and always overridable by hand. "Discard" hides a clip from view; it never touches the file.
 
+### Scenes & Takes (Film projects)
+Film projects get a **Scenes & Takes** tab that identifies each clip's scene and take — "1B T1" is Scene 1B, Take 1 — and groups, sorts, and names footage by it.
+
+- **Free, on-device reading, anchored on the clap.** The Vault finds the slate's clap in the audio, reads the board in the frames just before it (Vision text recognition), and listens to the callout just before it with on-device speech recognition — high-passed and gain-raised so a quiet 2nd AC on a camera scratch track is still heard, and phrase by phrase so nothing is lost when the speaker pauses. Fast callouts are understood as they're actually heard ("seem to see one" = scene 2C, take 1; "one K one" = 1K T1). Audio never leaves your Mac; without on-device speech, slates are read from the picture only.
+- **Tail slates.** If the start of a clip has nothing, the end is checked too, including upside-down tail slates.
+- **Cross-checked.** When the slate and the callout agree the clip is marked confident (a callout that drops the letter — "scene one, take two" for 1D — still counts as agreement); when they truly disagree it lands in **Needs Review** with both readings and one-click "Use slate" / "Use audio".
+- **Shoot-level check.** Readings are checked against how the shoot names scenes and against the takes shot around them. If every confident scene has a letter, a bare "20" or "1" (a handwritten letter misread, or dropped from the call) is never marked confident: it goes to Needs Review, and when it matches the confirmed takes around it ("20" between 2B takes) it's offered — or, with matches on both sides, set — as that scene. Each clip you confirm helps its neighbours.
+- **Add-in scenes** like `1B2` (added after 1B) and letter-prefixed `A12` are understood when typed, read off the slate, or heard ("one B two, take one"), and sort naturally: 1B, 1B2, 1C.
+- A complete spoken callout outranks Claude's read of a soft board; Claude's differing read is kept as a note.
+- **Inserts.** File any clip under a scene as an insert with your own name — "2D Insert — Laptop screen" — listed with that scene after its takes.
+- **Locations.** File any shot under one of the project's Locations — right-click ▸ Location (for every selected clip), the edit sheet, or **Set Location for Scene** on a scene header. Renaming a location updates every clip filed there.
+- **Room tone.** Detected when it's called ("Room tone, thirty seconds…") or written on the slate, or set by hand. Each room tone is placed at one of the project's **Locations** with a note on where exactly it was recorded, and listed by location.
+- **Shot sizes.** Tag clips EWS / WS / MWS / MS / MCU / CU / ECU / OTS / POV / Two-Shot, or your own sizes — from the edit sheet or right-click (⌘/⇧-click to tag several at once).
+- **No slate?** Clips are marked *No Slate* and, once Claude has seen them, named from a short shot description ("No Slate — Wide street at night").
+- **Claude fallback (opt-in).** **Read Unclear Slates with AI** sends only the unsettled clips' frames + transcript to Claude, and shows the count before you spend credits.
+- **Sort & export.** *Sort by Scene/Take* reorders the project (and therefore NLE drag-out). *Export Renamed Copies…* copies clips into a folder you choose as `1B_T1_MCU.mov`, `2D_INS_Laptop-screen.mov`, `RoomTone_Kitchen.mov`, … with a `SlateLog.csv`. Names are in-app only — originals are never renamed, and the export never overwrites anything.
+- Every reading is a suggestion: set or fix any clip by hand (type "1B T1" or "scene 1b take 1").
+
+### Sketch (rough-edit blocking)
+Every project has a **Sketch** tab for blocking out the cut before you build it in your editor — not a player, a board of building blocks.
+
+- **Pick the keepers.** Circle the best takes (★) in Scenes & Takes, the bin, or by right-click.
+- **Split into Scenes** makes one section per scene filled with its circled takes (or the latest take), plus its inserts — or start with an empty section.
+- **Arrange freely.** Drag blocks into any order and across sections: 1E before 1B, or interlace two scenes by reusing a take as often as you like (Duplicate). Every scene has its own colour, so interlacing reads at a glance.
+- **Swap Take** on any block tries another take of the same scene in place; **cards** stand in for titles, VO, or shots you still need; double-click a block for a note ("from 'I can't keep doing this'").
+- New sections appear at the top. Tick several sections to delete them at once (or ⌘⌫); the bin filters by scene, shot size, location, and circled takes.
+- Blocks are sized by clip length (or uniform), with section and total runtimes. Undo with ⌘Z.
+- **Hand off:** drag the whole sketch into your editor in order, **Copy Clips in Sketch Order…** (`001_1E_T2.mov`, `002_1B_T3.mov`, … so they sort into place), or export a numbered **shot list** CSV.
+
 ### Browsing & review
 - **Grid**, **Timeline** (grouped by capture day), and **Map** (GPS-plotted) views
 - Stackable filters: media type, orientation, camera, format, date range, location, tags, content tags, quality flags, and AI-analysis state

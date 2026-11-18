@@ -16,6 +16,14 @@ struct TheVaultApp: App {
     @StateObject private var settings = AppSettings()
     @StateObject private var volumeMonitor = VolumeMonitor()
 
+    init() {
+        #if DEBUG
+        // `--slate-debug report.txt files…` runs the slate detector and quits
+        // before any window or library is created (developer tool only).
+        SlateDebugRunner.runIfRequested()
+        #endif
+    }
+
     var body: some Scene {
         Window("The Vault", id: "main") {
             RootView()
