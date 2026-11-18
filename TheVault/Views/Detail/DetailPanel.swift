@@ -50,10 +50,16 @@ struct DetailPanel: View {
 
     private var header: some View {
         HStack {
-            Text(item?.filename ?? "Preview")
-                .font(.headline)
-                .lineLimit(1)
-                .foregroundStyle(Theme.textPrimary)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(item?.displayName ?? "Preview")
+                    .font(.headline)
+                    .lineLimit(1)
+                    .foregroundStyle(Theme.textPrimary)
+                // The file on disk keeps its name; show it when the in-app name differs.
+                if let item, item.hasDisplayName {
+                    Text(item.filename).font(.caption).lineLimit(1).foregroundStyle(Theme.textTertiary)
+                }
+            }
             Spacer()
             Button {
                 store.detailItemID = nil

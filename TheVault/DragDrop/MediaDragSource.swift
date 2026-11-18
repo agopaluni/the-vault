@@ -171,6 +171,15 @@ private struct MediaDragSourceRepresentable: NSViewRepresentable {
 }
 
 extension View {
+    /// A handle that drags a fixed list of files out in order (e.g. a whole
+    /// timeline sketch into an NLE bin). Clicking it does nothing.
+    func fileDragHandle(urls: @escaping () -> [URL]) -> some View {
+        overlay(
+            MediaDragSourceRepresentable(onSelect: { _ in }, onDoubleClick: {},
+                                         urlsToDrag: urls, isSelected: { true })
+        )
+    }
+
     /// Adds Finder-style click-select + multi-file drag-out to a media cell.
     /// `orderedIDs` is the currently displayed order (for ⇧-range selection).
     func mediaDragSource(itemID: UUID,

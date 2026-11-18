@@ -80,7 +80,21 @@ struct MediaThumbnailView: View {
             }
             Spacer()
             HStack(alignment: .bottom) {
-                if let date = item.captureDate {
+                if item.isCircled == true {
+                    Image(systemName: "star.fill").font(.system(size: 9))
+                        .padding(3).background(.black.opacity(0.5), in: Circle())
+                        .foregroundStyle(Theme.accent)
+                        .help("Circled take")
+                }
+                if let st = item.effectiveSceneTake, item.effectiveSlateStatus == .detected {
+                    sceneTakeBadge(st.label + (item.shotSize.map { " · \($0)" } ?? ""))
+                } else if let ins = item.insert {
+                    sceneTakeBadge("\(ins.scene) INS" + (item.shotSize.map { " · \($0)" } ?? ""))
+                } else if item.isRoomTone {
+                    badge(item.roomTone.map { "Room Tone · \($0.location)" } ?? "Room Tone", systemImage: "waveform")
+                } else if item.isNoSlate {
+                    badge("No Slate")
+                } else if let date = item.captureDate {
                     badge(date.timeOnly)
                 }
                 Spacer()
@@ -117,6 +131,17 @@ struct MediaThumbnailView: View {
         .padding(.horizontal, 5)
         .padding(.vertical, 2)
         .background(.black.opacity(0.5), in: Capsule())
+    }
+
+    /// Scene/take ("1B T1") for slated film clips.
+    private func sceneTakeBadge(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 10, weight: .bold, design: .monospaced))
+            .padding(.horizontal, 5)
+            .padding(.vertical, 2)
+            .background(.white.opacity(0.9), in: RoundedRectangle(cornerRadius: 3))
+            .foregroundStyle(.black)
+            .help(item.slateOverride != nil ? "Set by hand" : "Read from the slate / callout")
     }
 
     private func locationPill(_ text: String) -> some View {

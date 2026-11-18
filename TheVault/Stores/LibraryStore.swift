@@ -15,6 +15,7 @@ import Foundation
 import SwiftUI
 import Combine
 import AppKit
+import Speech
 
 @MainActor
 final class LibraryStore: ObservableObject {
@@ -62,6 +63,23 @@ final class LibraryStore: ObservableObject {
     @Published var enhancementStatusText: String = ""
     @Published var enhancementError: String?
 
+    // MARK: Scene / take detection (Film projects)
+    @Published var isDetectingSlates = false
+    @Published var slateProgress: Double = 0
+    @Published var slateStatusText: String = ""
+    @Published var slateError: String?
+    /// Informational (e.g. speech recognition unavailable → picture only).
+    @Published var slateNotice: String?
+
+    // MARK: Renamed-copy export
+    @Published var isExporting = false
+    @Published var exportProgress: Double = 0
+    @Published var exportStatusText: String = ""
+    @Published var exportResult: String?
+
+    /// Per-project undo history for the timeline sketch (most recent last).
+    @Published private(set) var sketchUndo: [UUID: [TimelineSketch]] = [:]
+
     /// Mirrored from AppSettings by the UI. Analysis is now user-triggered by
     /// default, so this is off unless the user opts in.
     var autoAnalyzeOnImport = false
@@ -71,6 +89,7 @@ final class LibraryStore: ObservableObject {
     private let ingestion: IngestionService
     private let analysisService: AnalysisService
     private let enrichmentService: AIEnrichmentService
+    private let slateService: SlateService
     private var saveCancellable: AnyCancellable?
     private let saveSubject = PassthroughSubject<Void, Never>()
 
@@ -82,9 +101,11 @@ final class LibraryStore: ObservableObject {
         self.ingestion = IngestionService()
         self.analysisService = AnalysisService()
         self.enrichmentService = AIEnrichmentService()
+        self.slateService = SlateService()
         self.ingestion.delegate = self
         self.analysisService.delegate = self
         self.enrichmentService.delegate = self
+        self.slateService.delegate = self
 
         // Debounce persistence so rapid edits coalesce into one write.
         saveCancellable = saveSubject
@@ -501,6 +522,11 @@ final class LibraryStore: ObservableObject {
                 merged.reviewState = items[idx].reviewState
                 merged.userContentTags = items[idx].userContentTags
                 merged.suppressedContentTags = items[idx].suppressedContentTags
+                merged.slate = items[idx].slate
+                merged.slateOverride = items[idx].slateOverride
+                merged.shotSize = items[idx].shotSize
+                merged.isCircled = items[idx].isCircled
+                merged.filmLocation = items[idx].filmLocation
                 items[idx] = merged
             } else {
                 items.append(item)
@@ -591,6 +617,387 @@ final class LibraryStore: ObservableObject {
         isEnhancing = true
         enhancementProgress = 0
         enrichmentService.enrich(items: targets, apiKey: apiKey)
+    }
+
+    // MARK: - Scene / take (Film projects)
+
+    /// Video clips in `ids` that would be read (available source; undetected
+    /// unless forced).
+    func slateDetectableItems(_ ids: Set<UUID>, force: Bool) -> [MediaItem] {
+        let available = availableSourceIDs
+        return ids.compactMap { item($0) }.filter {
+            $0.kind == .video && available.contains($0.sourceID) && (force || $0.needsSlateDetection)
+        }
+    }
+
+    /// Free, on-device slate reading. Asks for speech-recognition permission
+    /// first; without it, slates are read from the picture only.
+    func detectSlates(_ ids: Set<UUID>, force: Bool = false) {
+        guard !isDetectingSlates else { return }
+        let targets = orderedForProcessing(slateDetectableItems(ids, force: force))
+        guard !targets.isEmpty else { return }
+        isDetectingSlates = true
+        slateProgress = 0
+        slateError = nil
+        slateNotice = nil
+        slateStatusText = "Preparing to read slates…"
+        SFSpeechRecognizer.requestAuthorization { status in
+            Task { @MainActor in
+                if status != .authorized {
+                    self.slateNotice = "Speech recognition is off, so slates are read from the picture only. "
+                        + "Allow The Vault in System Settings ▸ Privacy & Security ▸ Speech Recognition."
+                } else if !SlateDetector.onDeviceSpeechReady {
+                    self.slateNotice = "On-device speech recognition isn't available on this Mac, so slates are "
+                        + "read from the picture only (audio is never sent off your Mac)."
+                }
+                self.slateService.detect(items: targets)
+            }
+        }
+    }
+
+    /// Clips worth sending to Claude: read on-device but not settled, never
+    /// AI-checked, not overridden by the user, and not mistake footage.
+    func slateAICandidates(_ ids: Set<UUID>) -> [MediaItem] {
+        let available = availableSourceIDs
+        return ids.compactMap { item($0) }.filter { item in
+            guard item.kind == .video, available.contains(item.sourceID),
+                  item.slateOverride == nil, !item.isDiscarded,
+                  !item.qualityFlags.contains(where: { $0.isMistake }),
+                  let slate = item.slate,
+                  slate.fileFingerprint == item.analysisFingerprint else { return false }
+            return !slate.apiChecked && slate.status != .detected && slate.status != .roomTone
+        }
+    }
+
+    /// Claude fallback for unclear / no-slate clips (spends credits).
+    func readSlatesWithAI(_ ids: Set<UUID>, apiKey: String) {
+        guard !isDetectingSlates, !apiKey.isEmpty else { return }
+        let targets = slateAICandidates(ids)
+        guard !targets.isEmpty else { return }
+        isDetectingSlates = true
+        slateProgress = 0
+        slateError = nil
+        slateStatusText = "Reading slates with AI…"
+        slateService.readWithClaude(items: targets, apiKey: apiKey)
+    }
+
+    /// The user's decision always wins; `nil` clears it back to the detection.
+    func setSlateOverride(_ override: SlateOverride?, for itemIDs: Set<UUID>) {
+        for id in itemIDs {
+            guard let idx = itemIndex[id] else { continue }
+            items[idx].slateOverride = override
+        }
+        // A confirmed clip is a known neighbour — re-check the clips around it.
+        applySceneRuns()
+        scheduleSave()
+    }
+
+    /// Shoot-level check (SceneRuns): flag scene readings that don't fit how
+    /// the shoot names scenes, and match them to the confirmed takes shot
+    /// around them. Never touches user choices; re-runs from each clip's
+    /// original reading, so it can be applied any number of times.
+    func applySceneRuns() {
+        var clips: [SceneRuns.Clip] = []
+        var base: [UUID: SlateInfo] = [:]
+        for item in items where item.kind == .video && (item.slate != nil || item.slateOverride != nil) {
+            var trusted = false
+            var scene: String?
+            var take: Int?
+            switch item.slateOverride {
+            case .sceneTake(let st)?: trusted = true; scene = st.scene; take = st.take
+            case .insert(let ins)?: trusted = true; scene = ins.scene
+            case .some: continue                      // room tone / no slate: not part of a run
+            case nil:
+                guard var s = item.slate else { continue }
+                if let pre = s.preRun {                // restore the original reading
+                    s.status = pre.status; s.sceneTake = pre.sceneTake
+                    s.reviewNote = pre.reviewNote; s.confidence = pre.confidence; s.preRun = nil
+                }
+                base[item.id] = s
+                guard s.status == .detected || s.status == .needsReview else { continue }
+                scene = s.sceneTake?.scene; take = s.sceneTake?.take
+                trusted = s.status == .detected && s.confidence >= 0.9
+                    && s.evidence.isSuperset(of: [.slateImage, .audioCallout])
+            }
+            clips.append(SceneRuns.Clip(id: item.id, date: item.captureDate,
+                                        group: (item.path as NSString).deletingLastPathComponent,
+                                        scene: scene, take: take, trusted: trusted))
+        }
+        let verdicts = SceneRuns.check(clips)
+
+        bulkUpdate {
+            for (id, original) in base {
+                guard let idx = itemIndex[id] else { continue }
+                var s = original
+                if let verdict = verdicts[id], verdict != .fine {
+                    s.preRun = SlateInfo.PreRun(status: original.status, sceneTake: original.sceneTake,
+                                                reviewNote: original.reviewNote, confidence: original.confidence)
+                    switch verdict {
+                    case .suggest(let sug):
+                        s.sceneTake = SceneTake(scene: sug.scene, take: sug.take)
+                        s.status = sug.autoAccept ? .detected : .needsReview
+                        s.confidence = sug.autoAccept ? 0.75 : 0.4
+                        s.reviewNote = sug.note
+                    case .suspect(let note):
+                        s.status = .needsReview
+                        s.confidence = min(original.confidence, 0.4)
+                        s.reviewNote = note
+                    case .fine: break
+                    }
+                }
+                if items[idx].slate != s { items[idx].slate = s }
+            }
+        }
+    }
+
+    /// Order clips for slate processing by capture date so results stream in
+    /// shooting order.
+    private func orderedForProcessing(_ list: [MediaItem]) -> [MediaItem] {
+        list.sorted { ($0.captureDate ?? .distantPast) < ($1.captureDate ?? .distantPast) }
+    }
+
+    /// Scene/take order: slated clips by scene → take, then room tone by
+    /// location, then clips needing review, no-slate clips, and unread ones —
+    /// each by capture date.
+    /// This is the project order, so drag-out to an NLE follows it too.
+    func sortedBySceneTake(_ list: [MediaItem]) -> [MediaItem] {
+        func bucket(_ i: MediaItem) -> Int {
+            switch i.effectiveSlateStatus {
+            case .detected?, .insert?: return 0
+            case .roomTone?: return 1
+            case .needsReview?: return 2
+            case .noSlate?: return 3
+            case nil: return 4
+            }
+        }
+        return list.sorted { a, b in
+            let ba = bucket(a), bb = bucket(b)
+            if ba != bb { return ba < bb }
+            if let sa = a.effectiveScene, let sb = b.effectiveScene, sa != sb {
+                return SceneTake(scene: sa, take: nil) < SceneTake(scene: sb, take: nil)
+            }
+            // Within a scene: takes in order, then its inserts by name.
+            if a.isInsert != b.isInsert { return !a.isInsert }
+            if let ta = a.effectiveSceneTake?.take, let tb = b.effectiveSceneTake?.take, ta != tb { return ta < tb }
+            if let na = a.insert?.name, let nb = b.insert?.name, na != nb {
+                return na.localizedStandardCompare(nb) == .orderedAscending
+            }
+            let la = a.roomTone?.location ?? "", lb = b.roomTone?.location ?? ""
+            if la != lb { return la.localizedStandardCompare(lb) == .orderedAscending }
+            return (a.captureDate ?? .distantPast) < (b.captureDate ?? .distantPast)
+        }
+    }
+
+    func sortProjectBySceneTake(_ projectID: UUID) {
+        reorderProject(projectID, to: sortedBySceneTake(items(inProject: projectID)).map(\.id))
+    }
+
+    /// Copy the project's clips into `folder` named by scene/take ("1B_T1.mov"),
+    /// plus a SlateLog.csv. Originals are only read — never moved or renamed —
+    /// and nothing in `folder` is ever overwritten.
+    func exportRenamedCopies(_ projectID: UUID, to folder: URL) {
+        guard !isExporting else { return }
+        let ordered = items(inProject: projectID).filter { FileManager.default.fileExists(atPath: $0.path) }
+        guard !ordered.isEmpty else {
+            exportResult = "Nothing to export — the project's files aren't reachable (is the drive connected?)."
+            return
+        }
+        let jobs = ordered.map { ExportJob(item: $0, stem: Self.exportStem(for: $0)) }
+        isExporting = true
+        exportProgress = 0
+        exportResult = nil
+        exportStatusText = "Exporting renamed copies…"
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let summary = Self.performExport(jobs, to: folder) { done, total in
+                Task { @MainActor in
+                    self?.exportProgress = Double(done) / Double(total)
+                    self?.exportStatusText = "Copying \(done)/\(total)…"
+                }
+            }
+            await MainActor.run {
+                self?.isExporting = false
+                self?.exportStatusText = ""
+                self?.exportResult = summary
+            }
+        }
+    }
+
+    // MARK: - Timeline sketch (storage + undo; editing ops in LibraryStore+Sketch)
+
+    func sketch(for projectID: UUID) -> TimelineSketch { project(projectID)?.sketch ?? TimelineSketch() }
+
+    /// The single way a sketch changes, so every edit is undoable.
+    func mutateSketch(_ projectID: UUID, _ body: (inout TimelineSketch) -> Void) {
+        guard let idx = projects.firstIndex(where: { $0.id == projectID }) else { return }
+        let before = projects[idx].sketch ?? TimelineSketch()
+        var after = before
+        body(&after)
+        guard after != before else { return }
+        var history = sketchUndo[projectID] ?? []
+        history.append(before)
+        if history.count > 100 { history.removeFirst(history.count - 100) }
+        sketchUndo[projectID] = history
+        projects[idx].sketch = after
+        projects[idx].updatedAt = Date()
+        scheduleSave()
+    }
+
+    func canUndoSketch(_ projectID: UUID) -> Bool { !(sketchUndo[projectID]?.isEmpty ?? true) }
+
+    func undoSketch(_ projectID: UUID) {
+        guard let idx = projects.firstIndex(where: { $0.id == projectID }),
+              let previous = sketchUndo[projectID]?.popLast() else { return }
+        projects[idx].sketch = previous
+        scheduleSave()
+    }
+
+    func setCircled(_ circled: Bool, for itemIDs: Set<UUID>) {
+        for id in itemIDs {
+            guard let idx = itemIndex[id] else { continue }
+            items[idx].isCircled = circled ? true : nil
+        }
+        scheduleSave()
+    }
+
+    /// Copy the sketch's clips into `folder` numbered in sketch order
+    /// (001_1E_T2.mov, 002_1B_T3.mov…) so they sort into place in any editor,
+    /// plus SketchShotList.csv with the full order (repeats included). Each
+    /// clip is copied once even if it appears several times.
+    func copySketchInOrder(_ projectID: UUID, to folder: URL) {
+        guard !isExporting else { return }
+        var seen = Set<UUID>()
+        let unique = sketch(for: projectID).clipOrder.filter { seen.insert($0).inserted }
+            .compactMap { item($0) }
+            .filter { FileManager.default.fileExists(atPath: $0.path) }
+        guard !unique.isEmpty else {
+            exportResult = "Nothing to copy — the sketch is empty or its files aren't reachable."
+            return
+        }
+        let width = max(3, String(unique.count).count)
+        var names: [UUID: String] = [:]
+        let jobs = unique.enumerated().map { i, item -> ExportJob in
+            let stem = String(format: "%0\(width)d_", i + 1) + Self.exportStem(for: item)
+            names[item.id] = stem + (item.url.pathExtension.isEmpty ? "" : ".\(item.url.pathExtension)")
+            return ExportJob(item: item, stem: stem)
+        }
+        let csv = sketchShotListCSV(projectID, copiedNames: names)
+        isExporting = true
+        exportProgress = 0
+        exportResult = nil
+        exportStatusText = "Copying sketch in order…"
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let summary = Self.performExport(jobs, to: folder, extraFiles: [("SketchShotList.csv", csv)]) { done, total in
+                Task { @MainActor in
+                    self?.exportProgress = Double(done) / Double(total)
+                    self?.exportStatusText = "Copying \(done)/\(total)…"
+                }
+            }
+            await MainActor.run {
+                self?.isExporting = false
+                self?.exportStatusText = ""
+                self?.exportResult = summary
+            }
+        }
+    }
+
+    // MARK: - Shot sizes
+
+    func shotSizes(for projectID: UUID) -> [String] { project(projectID)?.shotSizes ?? ShotSize.defaults }
+
+    /// Adds a custom shot size to the project's list (keeps the defaults).
+    @discardableResult
+    func addShotSize(_ name: String, to projectID: UUID) -> String? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let idx = projects.firstIndex(where: { $0.id == projectID }) else { return nil }
+        var list = projects[idx].shotSizes ?? ShotSize.defaults
+        if let existing = list.first(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) { return existing }
+        list.append(trimmed)
+        projects[idx].shotSizes = list
+        scheduleSave()
+        return trimmed
+    }
+
+    func setShotSize(_ size: String?, for itemIDs: Set<UUID>) {
+        let value = size?.trimmingCharacters(in: .whitespacesAndNewlines)
+        for id in itemIDs {
+            guard let idx = itemIndex[id] else { continue }
+            items[idx].shotSize = (value?.isEmpty ?? true) ? nil : value
+        }
+        scheduleSave()
+    }
+
+    /// Scenes used in a project (from takes and inserts), in scene order.
+    func scenes(in projectID: UUID) -> [String] {
+        let all = Set(items(inProject: projectID).compactMap(\.effectiveScene))
+        return all.sorted { SceneTake(scene: $0, take: nil) < SceneTake(scene: $1, take: nil) }
+    }
+
+    // MARK: - Locations (Film projects: where room tone was recorded)
+
+    func locations(for projectID: UUID) -> [String] { project(projectID)?.locations ?? [] }
+
+    @discardableResult
+    func addLocation(_ name: String, to projectID: UUID) -> String? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let idx = projects.firstIndex(where: { $0.id == projectID }) else { return nil }
+        var list = projects[idx].locations ?? []
+        if let existing = list.first(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) { return existing }
+        list.append(trimmed)
+        projects[idx].locations = list
+        projects[idx].updatedAt = Date()
+        scheduleSave()
+        return trimmed
+    }
+
+    /// Renames the location and every room-tone clip in the project placed there.
+    func renameLocation(_ old: String, to new: String, in projectID: UUID) {
+        let trimmed = new.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != old,
+              let idx = projects.firstIndex(where: { $0.id == projectID }),
+              let li = projects[idx].locations?.firstIndex(of: old) else { return }
+        projects[idx].locations?[li] = trimmed
+        projects[idx].updatedAt = Date()
+        for item in items(inProject: projectID) {
+            guard let i = itemIndex[item.id] else { continue }
+            if var info = item.roomTone, info.location == old {
+                info.location = trimmed
+                items[i].slateOverride = .roomTone(info)
+            }
+            if item.filmLocation == old { items[i].filmLocation = trimmed }
+        }
+        scheduleSave()
+    }
+
+    /// Clips in the project filed under `location` (shots and room tone).
+    func clipCount(at location: String, in projectID: UUID) -> Int {
+        items(inProject: projectID).filter { $0.effectiveLocation == location }.count
+    }
+
+    /// File clips under a project location (nil clears it). A new name is
+    /// added to the project's list; room tone moves with its clip.
+    func setFilmLocation(_ location: String?, for itemIDs: Set<UUID>, in projectID: UUID) {
+        var name: String?
+        if let location, !location.trimmingCharacters(in: .whitespaces).isEmpty {
+            guard let added = addLocation(location, to: projectID) else { return }
+            name = added
+        }
+        for id in itemIDs {
+            guard let idx = itemIndex[id] else { continue }
+            items[idx].filmLocation = name
+            if var info = items[idx].roomTone, let name {
+                info.location = name
+                items[idx].slateOverride = .roomTone(info)
+            }
+        }
+        scheduleSave()
+    }
+
+    /// Only unused locations can be removed, so no clip loses its placement.
+    func removeLocation(_ name: String, from projectID: UUID) {
+        guard clipCount(at: name, in: projectID) == 0,
+              let idx = projects.firstIndex(where: { $0.id == projectID }) else { return }
+        projects[idx].locations?.removeAll { $0 == name }
+        scheduleSave()
     }
 
     // MARK: - Review state (non-destructive; never deletes files)
@@ -930,6 +1337,247 @@ extension LibraryStore: AIEnrichmentDelegate {
         Task { @MainActor in
             self.isEnhancing = false
             self.enhancementStatusText = ""
+        }
+    }
+}
+
+// MARK: - Renamed-copy export
+
+private struct ExportJob: Sendable {
+    let source: URL
+    let stem: String
+    let originalName: String
+    let scene: String
+    let take: String
+    let status: String
+    let evidence: String
+    let confidence: String
+    let camera: String
+    let captured: String
+    let location: String
+    let note: String
+    let shotSize: String
+    let insertName: String
+
+    init(item: MediaItem, stem: String) {
+        source = item.url
+        self.stem = stem
+        originalName = item.filename
+        let st = item.effectiveSceneTake
+        scene = item.effectiveScene ?? ""
+        take = st?.take.map(String.init) ?? ""
+        if item.isRoomTone { status = "roomTone" }
+        else if item.isInsert { status = "insert" }
+        else if item.slateOverride != nil { status = "manual" }
+        else { status = item.slate?.status.rawValue ?? "not read" }
+        evidence = item.slate?.evidence.map(\.rawValue).sorted().joined(separator: "+") ?? ""
+        confidence = item.slateOverride != nil ? "1.00"
+            : item.slate.map { String(format: "%.2f", $0.confidence) } ?? ""
+        camera = item.cameraLabel
+        location = item.effectiveLocation ?? ""
+        note = item.roomTone?.note ?? ""
+        shotSize = item.shotSize ?? ""
+        insertName = item.insert?.name ?? ""
+        captured = item.captureDate.map { ISO8601DateFormatter().string(from: $0) } ?? ""
+    }
+}
+
+extension LibraryStore {
+    /// Export filename stem (no extension) for a clip.
+    nonisolated static func exportStem(for item: MediaItem) -> String {
+        let original = (item.filename as NSString).deletingPathExtension
+        let size = item.shotSize.map { "_" + safeComponent($0) } ?? ""
+        if let st = item.effectiveSceneTake { return st.fileStem + size }
+        if let ins = item.insert {
+            let name = safeComponent(ins.name)
+            return "\(ins.scene)_INS" + (name.isEmpty ? "" : "_\(name)") + size
+        }
+        switch item.effectiveSlateStatus {
+        case .roomTone?:
+            let loc = item.roomTone.map { safeComponent($0.location) } ?? ""
+            return loc.isEmpty ? "RoomTone_\(original)" : "RoomTone_\(loc)"
+        case .noSlate?:
+            if let d = item.shotDescription { return "NoSlate_\(safeComponent(d))_\(original)" }
+            return "NoSlate_\(original)"
+        case .needsReview?:
+            return "Review_\(original)"
+        default:
+            return original
+        }
+    }
+
+    /// Filesystem-safe: letters, digits, '-' and '_'; spaces → '-'; ≤ 40 chars.
+    nonisolated static func safeComponent(_ s: String) -> String {
+        let mapped = s.map { ch -> Character in
+            if ch.isLetter || ch.isNumber || ch == "-" || ch == "_" { return ch }
+            return ch.isWhitespace ? "-" : "\u{0}"
+        }.filter { $0 != "\u{0}" }
+        var out = String(mapped)
+        while out.contains("--") { out = out.replacingOccurrences(of: "--", with: "-") }
+        out = out.trimmingCharacters(in: CharacterSet(charactersIn: "-_"))
+        return String(out.prefix(40))
+    }
+
+    /// Copies on a background thread. Never overwrites: collisions (e.g. A and
+    /// B camera both slated 1B T1) become 1B_T1_2.mov, 1B_T1_3.mov…
+    nonisolated fileprivate static func performExport(_ jobs: [ExportJob], to folder: URL,
+                                                      extraFiles: [(name: String, text: String)] = [],
+                                                      progress: (Int, Int) -> Void) -> String {
+        let fm = FileManager.default
+        var used = Set<String>()
+        var rows = ["original_file,new_file,scene,take,status,shot_size,insert_name,evidence,confidence,camera,captured,location,room_tone_note"]
+        var copied = 0
+        var failed: [String] = []
+
+        for (i, job) in jobs.enumerated() {
+            let ext = job.source.pathExtension
+            var name = ext.isEmpty ? job.stem : "\(job.stem).\(ext)"
+            var n = 2
+            while used.contains(name.lowercased()) || fm.fileExists(atPath: folder.appendingPathComponent(name).path) {
+                name = ext.isEmpty ? "\(job.stem)_\(n)" : "\(job.stem)_\(n).\(ext)"
+                n += 1
+            }
+            used.insert(name.lowercased())
+            do {
+                try fm.copyItem(at: job.source, to: folder.appendingPathComponent(name))
+                copied += 1
+                rows.append([job.originalName, name, job.scene, job.take, job.status,
+                             job.shotSize, job.insertName, job.evidence, job.confidence, job.camera, job.captured,
+                             job.location, job.note]
+                    .map(csvField).joined(separator: ","))
+            } catch {
+                failed.append(job.originalName)
+            }
+            progress(i + 1, jobs.count)
+        }
+
+        var logName = "SlateLog.csv"
+        var n = 2
+        while fm.fileExists(atPath: folder.appendingPathComponent(logName).path) {
+            logName = "SlateLog_\(n).csv"; n += 1
+        }
+        try? (rows.joined(separator: "\n") + "\n")
+            .write(to: folder.appendingPathComponent(logName), atomically: true, encoding: .utf8)
+        var extraNames: [String] = []
+        for extra in extraFiles {
+            let base = (extra.name as NSString).deletingPathExtension
+            let ext = (extra.name as NSString).pathExtension
+            var name = extra.name
+            var k = 2
+            while fm.fileExists(atPath: folder.appendingPathComponent(name).path) { name = "\(base)_\(k).\(ext)"; k += 1 }
+            try? extra.text.write(to: folder.appendingPathComponent(name), atomically: true, encoding: .utf8)
+            extraNames.append(name)
+        }
+
+        let logs = ([logName] + extraNames).joined(separator: " and ")
+        var summary = "Copied \(copied) clip\(copied == 1 ? "" : "s") to \(folder.lastPathComponent) with \(logs)."
+        if !failed.isEmpty { summary += " \(failed.count) failed: \(failed.prefix(3).joined(separator: ", "))" }
+        return summary
+    }
+
+    nonisolated static func csvField(_ s: String) -> String {
+        guard s.contains(where: { $0 == "," || $0 == "\"" || $0 == "\n" }) else { return s }
+        return "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+    }
+}
+
+// MARK: - SlateServiceDelegate
+
+extension LibraryStore: SlateServiceDelegate {
+    nonisolated func slates(_ service: SlateService, didDetect itemID: UUID, result: SlateInfo) {
+        Task { @MainActor in
+            guard let idx = self.itemIndex[itemID] else { return }
+            var info = result
+            if let old = self.items[idx].slate, old.fileFingerprint == result.fileFingerprint {
+                // Re-read of the same file. If Claude already settled it and the
+                // new on-device pass is less sure, keep Claude's answer (don't make
+                // the user pay for it twice) — just mark it as re-read.
+                let calloutDisagrees: Bool = {
+                    guard let a = result.audioReading, a.isComplete, let aScene = a.scene,
+                          let st = old.sceneTake else { return false }
+                    return SlateCombiner.mergeScenes(visual: st.scene, audio: aScene).conflict || st.take != a.take
+                }()
+                if old.apiChecked, old.status == .detected, result.status != .detected, !calloutDisagrees {
+                    var kept = old
+                    kept.detectorVersion = result.detectorVersion
+                    kept.transcript = result.transcript ?? old.transcript
+                    kept.clapTime = result.clapTime
+                    self.items[idx].slate = kept
+                    self.scheduleSave()
+                    return
+                }
+                if info.shotDescription == nil { info.shotDescription = old.shotDescription }
+            }
+            self.items[idx].slate = info
+            self.scheduleSave()
+        }
+    }
+
+    nonisolated func slates(_ service: SlateService, didReadWithAI itemID: UUID,
+                            result r: AISlateResult, model: String) {
+        Task { @MainActor in
+            guard let idx = self.itemIndex[itemID] else { return }
+            let item = self.items[idx]
+            var info = item.slate ?? SlateInfo(status: .noSlate, fileFingerprint: item.analysisFingerprint)
+            // Claude's answer becomes the new baseline for the shoot-level check.
+            if let pre = info.preRun {
+                info.status = pre.status; info.sceneTake = pre.sceneTake
+                info.reviewNote = pre.reviewNote; info.confidence = pre.confidence; info.preRun = nil
+            }
+            info.apiChecked = true
+            if let d = r.shotDescription { info.shotDescription = d }
+
+            if r.hasSlate, let scene = r.scene, let audio = info.audioReading, audio.isComplete,
+               let aScene = audio.scene,
+               SlateCombiner.mergeScenes(visual: scene, audio: aScene).conflict || (r.take != nil && r.take != audio.take) {
+                // A complete spoken callout outranks Claude's read of a blurry
+                // board: keep the callout, and note what Claude saw.
+                info.evidence.insert(.ai)
+                info.sceneTake = SceneTake(scene: aScene, take: audio.take)
+                info.status = .detected
+                info.reviewNote = "AI read \(SlateReading(scene: scene, take: r.take).label) — kept the callout"
+                info.confidence = 0.8
+            } else if r.hasSlate, let scene = r.scene {
+                info.sceneTake = SceneTake(scene: scene, take: r.take)
+                info.evidence.insert(.ai)
+                info.confidence = r.confidence
+                if r.take != nil, r.confidence >= 0.5 {
+                    info.status = .detected
+                    info.reviewNote = nil
+                } else {
+                    info.status = .needsReview
+                    info.reviewNote = r.take == nil ? "AI read the scene but not the take"
+                                                    : "AI reading is low-confidence"
+                }
+            } else if r.hasSlate {
+                info.status = .needsReview
+                info.reviewNote = "Slate visible, but AI couldn't read it either"
+            } else if info.visualReading == nil && info.audioReading == nil {
+                info.status = .noSlate
+                info.reviewNote = nil
+            }
+            self.items[idx].slate = info
+            self.scheduleSave()
+        }
+    }
+
+    nonisolated func slates(_ service: SlateService, didProgress fraction: Double, status: String) {
+        Task { @MainActor in
+            self.slateProgress = fraction
+            self.slateStatusText = status
+        }
+    }
+
+    nonisolated func slates(_ service: SlateService, didFail message: String) {
+        Task { @MainActor in self.slateError = message }
+    }
+
+    nonisolated func slatesDidFinish(_ service: SlateService) {
+        Task { @MainActor in
+            self.applySceneRuns()
+            self.scheduleSave()
+            self.isDetectingSlates = false
+            self.slateStatusText = ""
         }
     }
 }

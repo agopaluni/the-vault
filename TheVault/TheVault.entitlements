@@ -15,7 +15,10 @@
     <key>com.apple.security.app-sandbox</key>
     <false/>
 
-    <key>com.apple.security.files.user-selected.read-only</key>
+    <!-- Read-write (not read-only) so "Export Renamed Copies…" can write into
+         the folder the user picks if the app is ever sandboxed. Originals
+         are still only ever read. -->
+    <key>com.apple.security.files.user-selected.read-write</key>
     <true/>
 
     <key>com.apple.security.files.bookmarks.app-scope</key>

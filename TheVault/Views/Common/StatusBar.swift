@@ -49,6 +49,24 @@ struct StatusBar: View {
                         .lineLimit(1)
                         .foregroundStyle(Theme.textSecondary)
                 }
+            } else if store.isDetectingSlates {
+                HStack(spacing: 8) {
+                    Image(systemName: "film.stack").foregroundStyle(Theme.accent)
+                    ProgressView(value: store.slateProgress)
+                        .frame(width: 90)
+                    Text(store.slateStatusText)
+                        .lineLimit(1)
+                        .foregroundStyle(Theme.textSecondary)
+                }
+            } else if store.isExporting {
+                HStack(spacing: 8) {
+                    Image(systemName: "square.and.arrow.up.on.square").foregroundStyle(Theme.accent)
+                    ProgressView(value: store.exportProgress)
+                        .frame(width: 90)
+                    Text(store.exportStatusText)
+                        .lineLimit(1)
+                        .foregroundStyle(Theme.textSecondary)
+                }
             } else if store.isEnhancing {
                 HStack(spacing: 8) {
                     Image(systemName: "sparkles").foregroundStyle(Theme.accent)

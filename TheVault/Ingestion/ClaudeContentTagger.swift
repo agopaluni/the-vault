@@ -13,7 +13,6 @@ import Foundation
 
 struct ClaudeContentTagger: AIContentTagger {
     let modelName = "claude-haiku-4-5"
-    private let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
 
     func tag(keyframes: [Data], mediaKind: MediaKind, apiKey: String) async throws -> AITagResult {
         guard !keyframes.isEmpty else { throw AITaggerError.noKeyframes }
@@ -34,6 +33,17 @@ struct ClaudeContentTagger: AIContentTagger {
             "messages": [["role": "user", "content": content]]
         ]
 
+        let data = try await Self.post(body: body, apiKey: apiKey)
+        return try parse(data)
+    }
+
+    // MARK: - Shared HTTP
+
+    private static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
+
+    /// POST a Messages API body and return the raw 200 response. Shared with
+    /// ClaudeSlateReader so both tiers handle auth/errors identically.
+    static func post(body: [String: Any], apiKey: String) async throws -> Data {
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
         request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
@@ -45,9 +55,18 @@ struct ClaudeContentTagger: AIContentTagger {
         guard let http = response as? HTTPURLResponse else { throw AITaggerError.badResponse }
         guard http.statusCode == 200 else {
             if http.statusCode == 401 { throw AITaggerError.invalidKey }
-            throw AITaggerError.api(http.statusCode, Self.errorMessage(from: data))
+            throw AITaggerError.api(http.statusCode, errorMessage(from: data))
         }
-        return try parse(data)
+        return data
+    }
+
+    /// The structured-output JSON object from a Messages API response.
+    static func structuredJSON(from data: Data) -> [String: Any]? {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let content = root["content"] as? [[String: Any]],
+              let text = content.first(where: { ($0["type"] as? String) == "text" })?["text"] as? String,
+              let inner = text.data(using: .utf8) else { return nil }
+        return try? JSONSerialization.jsonObject(with: inner) as? [String: Any]
     }
 
     // MARK: - Parsing
