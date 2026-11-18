@@ -24,6 +24,8 @@ struct RootView: View {
 
 struct ContentView: View {
     @EnvironmentObject private var store: LibraryStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.undoManager) private var undoManager
 
     var body: some View {
         NavigationSplitView {
@@ -34,9 +36,12 @@ struct ContentView: View {
         }
         .background(Theme.background)
         .toolbar { VaultToolbar() }
+        // Library edits register with this window's undo manager (Edit ▸ Undo).
+        .onAppear { store.undoManager = undoManager }
+        .onChange(of: undoManager) { store.undoManager = $0 }
         .onReceive(NotificationCenter.default.publisher(for: .vaultOpenURLs)) { note in
             if let urls = note.object as? [URL] {
-                for url in urls { store.addSource(url: url) }
+                store.addSourcesInContext(urls)
             }
         }
         .alert("Source", isPresented: Binding(
@@ -52,8 +57,11 @@ struct ContentView: View {
         ZStack(alignment: .bottom) {
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
-                    FilterBar()
-                    Divider().overlay(Theme.stroke)
+                    // Projects have their own steps; the library filter is for browsing.
+                    if store.currentProjectID == nil {
+                        FilterBar()
+                        Divider().overlay(Theme.stroke)
+                    }
                     browserContent
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     Divider().overlay(Theme.stroke)
@@ -65,20 +73,20 @@ struct ContentView: View {
                     Divider().overlay(Theme.stroke)
                     DetailPanel()
                         .frame(width: 360)
-                        .transition(.move(edge: .trailing))
+                        // Reduce Motion: cross-fade instead of sliding in.
+                        .transition(reduceMotion ? .opacity : .move(edge: .trailing))
                 }
             }
-            .animation(.easeInOut(duration: 0.22), value: store.detailItemID)
+            .animation(.easeOut(duration: reduceMotion ? 0.15 : 0.22), value: store.detailItemID)
         }
         .background(Theme.background)
     }
 
     @ViewBuilder
     private var browserContent: some View {
-        // A project in grid mode gets the dedicated reorderable project view;
-        // timeline/map still apply to the project's members via the filter scope.
-        if case .project(let pid) = store.sidebarSelection, store.viewMode == .grid {
-            ProjectView(projectID: pid)
+        // A project always opens on its own four steps (Footage → Log → Sketch → Hand Off).
+        if case .project(let pid) = store.sidebarSelection {
+            ProjectView(projectID: pid).id(pid)
         } else {
             switch store.viewMode {
             case .grid:     MediaGridView()

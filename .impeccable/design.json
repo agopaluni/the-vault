@@ -1,0 +1,646 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-18T18:49:55.347113+00:00",
+  "title": "Design System: The Vault",
+  "extensions": {
+    "colorMeta": {
+      "edit-bay-black": {
+        "role": "neutral",
+        "displayName": "Edit-Bay Black",
+        "canonical": "oklch(22.0% 0.008 285.7)",
+        "tonalRamp": [
+          "#0B0B0E",
+          "#252529",
+          "#414146",
+          "#616166",
+          "#828287",
+          "#A4A4AA",
+          "#C8C8CE",
+          "#EEEEF4"
+        ]
+      },
+      "panel-charcoal": {
+        "role": "neutral",
+        "displayName": "Panel Charcoal",
+        "canonical": "oklch(25.4% 0.009 285.7)",
+        "tonalRamp": [
+          "#0B0B0F",
+          "#24242A",
+          "#414147",
+          "#606166",
+          "#828288",
+          "#A4A4AB",
+          "#C8C8CF",
+          "#EEEEF5"
+        ]
+      },
+      "raised-graphite": {
+        "role": "neutral",
+        "displayName": "Raised Graphite",
+        "canonical": "oklch(29.2% 0.011 285.7)",
+        "tonalRamp": [
+          "#0B0B10",
+          "#24242A",
+          "#414148",
+          "#606067",
+          "#818189",
+          "#A4A4AC",
+          "#C8C8D0",
+          "#EDEEF6"
+        ]
+      },
+      "hover-graphite": {
+        "role": "neutral",
+        "displayName": "Hover Graphite",
+        "canonical": "oklch(32.4% 0.012 285.7)",
+        "tonalRamp": [
+          "#0B0A10",
+          "#24242B",
+          "#414148",
+          "#606068",
+          "#81818A",
+          "#A4A4AD",
+          "#C8C8D1",
+          "#EDEDF7"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "oklch(35.2% 0.014 285.7)",
+        "tonalRamp": [
+          "#0A0A11",
+          "#24242C",
+          "#414149",
+          "#606069",
+          "#81818A",
+          "#A4A4AE",
+          "#C8C8D2",
+          "#EDEDF8"
+        ]
+      },
+      "hairline-high-contrast": {
+        "role": "neutral",
+        "displayName": "Hairline (Increase Contrast)",
+        "canonical": "oklch(47.2% 0.019 285.6)",
+        "tonalRamp": [
+          "#0A0A13",
+          "#24242E",
+          "#41414C",
+          "#60606C",
+          "#81818E",
+          "#A3A4B1",
+          "#C8C8D5",
+          "#EDEDFB"
+        ]
+      },
+      "tungsten-amber": {
+        "role": "primary",
+        "displayName": "Tungsten Amber",
+        "canonical": "oklch(81.3% 0.165 75.0)",
+        "tonalRamp": [
+          "#160700",
+          "#352000",
+          "#5A3B03",
+          "#82580A",
+          "#AE7500",
+          "#DB9502",
+          "#FEBB55",
+          "#FFEBD2"
+        ]
+      },
+      "tungsten-amber-muted": {
+        "role": "primary",
+        "displayName": "Tungsten Amber, Muted",
+        "canonical": "oklch(68.0% 0.137 74.8)",
+        "tonalRamp": [
+          "#160700",
+          "#362000",
+          "#593B06",
+          "#81580F",
+          "#AE7509",
+          "#D7972E",
+          "#FDBB59",
+          "#FFEBD2"
+        ]
+      },
+      "text-primary": {
+        "role": "neutral",
+        "displayName": "Text Primary",
+        "canonical": "oklch(96.2% 0.004 286.3)",
+        "tonalRamp": [
+          "#0B0B0D",
+          "#252527",
+          "#424244",
+          "#616163",
+          "#828285",
+          "#A5A5A7",
+          "#C9C9CC",
+          "#EEEEF1"
+        ]
+      },
+      "text-secondary": {
+        "role": "neutral",
+        "displayName": "Text Secondary",
+        "canonical": "oklch(80.5% 0.014 286.1)",
+        "tonalRamp": [
+          "#0B0A11",
+          "#24242C",
+          "#414149",
+          "#606069",
+          "#81818B",
+          "#A4A4AE",
+          "#C8C8D2",
+          "#EDEDF8"
+        ]
+      },
+      "text-secondary-high-contrast": {
+        "role": "neutral",
+        "displayName": "Text Secondary (Increase Contrast)",
+        "canonical": "oklch(87.8% 0.011 286.2)",
+        "tonalRamp": [
+          "#0B0B10",
+          "#24242A",
+          "#414148",
+          "#606067",
+          "#818189",
+          "#A4A4AC",
+          "#C8C8D0",
+          "#EEEEF6"
+        ]
+      },
+      "text-tertiary": {
+        "role": "neutral",
+        "displayName": "Text Tertiary",
+        "canonical": "oklch(67.6% 0.015 286.0)",
+        "tonalRamp": [
+          "#0B0A11",
+          "#24242C",
+          "#41414A",
+          "#606069",
+          "#81818B",
+          "#A4A4AE",
+          "#C8C8D2",
+          "#EDEDF8"
+        ]
+      },
+      "text-tertiary-high-contrast": {
+        "role": "neutral",
+        "displayName": "Text Tertiary (Increase Contrast)",
+        "canonical": "oklch(77.3% 0.014 286.1)",
+        "tonalRamp": [
+          "#0B0A11",
+          "#24242C",
+          "#414149",
+          "#606069",
+          "#81818B",
+          "#A4A4AE",
+          "#C8C8D2",
+          "#EDEDF8"
+        ]
+      },
+      "signal-green": {
+        "role": "status",
+        "displayName": "Signal Green",
+        "canonical": "oklch(80.1% 0.188 137.7)",
+        "tonalRamp": [
+          "#001000",
+          "#0D2D00",
+          "#1E4F02",
+          "#317309",
+          "#47991C",
+          "#64BF3B",
+          "#88E563",
+          "#CFFFBF"
+        ]
+      },
+      "offline-gray": {
+        "role": "status",
+        "displayName": "Offline Gray",
+        "canonical": "oklch(54.2% 0.015 285.9)",
+        "tonalRamp": [
+          "#0A0A11",
+          "#24242C",
+          "#41414A",
+          "#60606A",
+          "#81818B",
+          "#A4A4AF",
+          "#C8C8D3",
+          "#EDEDF9"
+        ]
+      },
+      "danger": {
+        "role": "status",
+        "displayName": "Danger",
+        "canonical": "oklch(73.2% 0.164 27.1)",
+        "tonalRamp": [
+          "#210000",
+          "#4D0003",
+          "#80040B",
+          "#AB2C28",
+          "#D35249",
+          "#FB776B",
+          "#FCB5AC",
+          "#FFE9E6"
+        ]
+      },
+      "danger-fill": {
+        "role": "status",
+        "displayName": "Danger Fill",
+        "canonical": "oklch(55.2% 0.184 28.8)",
+        "tonalRamp": [
+          "#220000",
+          "#4E0000",
+          "#810001",
+          "#B21E17",
+          "#DA493C",
+          "#FD7565",
+          "#FDB4A9",
+          "#FFE9E5"
+        ]
+      },
+      "warning": {
+        "role": "status",
+        "displayName": "Warning",
+        "canonical": "oklch(78.2% 0.158 72.3)",
+        "tonalRamp": [
+          "#160700",
+          "#361F00",
+          "#5C3A00",
+          "#855602",
+          "#AF7416",
+          "#DC9420",
+          "#FFBA5E",
+          "#FFEBD3"
+        ]
+      },
+      "scene-01": {
+        "role": "data",
+        "displayName": "Scene Colour 1",
+        "canonical": "oklch(75.3% 0.155 42.0)",
+        "tonalRamp": [
+          "#200000",
+          "#431400",
+          "#702803",
+          "#A03D0B",
+          "#CC5C2C",
+          "#F48051",
+          "#FEB599",
+          "#FEEAE2"
+        ]
+      },
+      "scene-02": {
+        "role": "data",
+        "displayName": "Scene Colour 2",
+        "canonical": "oklch(76.4% 0.112 228.8)",
+        "tonalRamp": [
+          "#000E18",
+          "#002939",
+          "#014961",
+          "#086B8C",
+          "#1D8EB7",
+          "#4CB2DD",
+          "#7CD6FF",
+          "#DBF3FF"
+        ]
+      },
+      "scene-03": {
+        "role": "data",
+        "displayName": "Scene Colour 3",
+        "canonical": "oklch(76.7% 0.167 125.1)",
+        "tonalRamp": [
+          "#070E00",
+          "#1E2A00",
+          "#374A03",
+          "#526C0A",
+          "#6D9100",
+          "#8DB629",
+          "#B0DB56",
+          "#DAFE9C"
+        ]
+      },
+      "scene-04": {
+        "role": "data",
+        "displayName": "Scene Colour 4",
+        "canonical": "oklch(64.2% 0.182 35.6)",
+        "tonalRamp": [
+          "#220000",
+          "#480C00",
+          "#781C01",
+          "#AB2E05",
+          "#D94D28",
+          "#FB7957",
+          "#FBB6A3",
+          "#FEE9E3"
+        ]
+      },
+      "scene-05": {
+        "role": "data",
+        "displayName": "Scene Colour 5",
+        "canonical": "oklch(70.9% 0.159 293.5)",
+        "tonalRamp": [
+          "#10002E",
+          "#2D0063",
+          "#4A258C",
+          "#6849B1",
+          "#896BD7",
+          "#AB8FFE",
+          "#CBBFFE",
+          "#EFECFF"
+        ]
+      },
+      "scene-06": {
+        "role": "data",
+        "displayName": "Scene Colour 6",
+        "canonical": "oklch(92.0% 0.168 101.0)",
+        "tonalRamp": [
+          "#0F0B00",
+          "#2B2500",
+          "#4B4300",
+          "#6E6203",
+          "#928416",
+          "#B9A721",
+          "#E1CB21",
+          "#FEF198"
+        ]
+      },
+      "scene-07": {
+        "role": "data",
+        "displayName": "Scene Colour 7",
+        "canonical": "oklch(72.5% 0.175 349.8)",
+        "tonalRamp": [
+          "#1F0010",
+          "#49002D",
+          "#760C4D",
+          "#A4266F",
+          "#CB4C91",
+          "#F371B5",
+          "#FEADD3",
+          "#FEE7F1"
+        ]
+      },
+      "scene-08": {
+        "role": "data",
+        "displayName": "Scene Colour 8",
+        "canonical": "oklch(77.3% 0.153 163.2)",
+        "tonalRamp": [
+          "#001007",
+          "#012D1D",
+          "#064F36",
+          "#107351",
+          "#059A6C",
+          "#0EC289",
+          "#51E8AD",
+          "#C3FFE1"
+        ]
+      },
+      "scene-09": {
+        "role": "data",
+        "displayName": "Scene Colour 9",
+        "canonical": "oklch(71.4% 0.143 254.6)",
+        "tonalRamp": [
+          "#000926",
+          "#00244E",
+          "#024180",
+          "#1961B0",
+          "#3F83D6",
+          "#62A7FD",
+          "#A6CCFD",
+          "#E4F0FE"
+        ]
+      },
+      "scene-10": {
+        "role": "data",
+        "displayName": "Scene Colour 10",
+        "canonical": "oklch(83.7% 0.164 84.4)",
+        "tonalRamp": [
+          "#130900",
+          "#322200",
+          "#553E00",
+          "#7B5B04",
+          "#A37B17",
+          "#CD9D22",
+          "#FBBF23",
+          "#FFECC8"
+        ]
+      },
+      "scene-11": {
+        "role": "data",
+        "displayName": "Scene Colour 11",
+        "canonical": "oklch(71.1% 0.166 22.2)",
+        "tonalRamp": [
+          "#220001",
+          "#4D0009",
+          "#800018",
+          "#AC2933",
+          "#D35053",
+          "#FC7474",
+          "#FCB4B0",
+          "#FFE9E7"
+        ]
+      },
+      "scene-12": {
+        "role": "data",
+        "displayName": "Scene Colour 12",
+        "canonical": "oklch(78.5% 0.133 181.9)",
+        "tonalRamp": [
+          "#00100C",
+          "#002D27",
+          "#004D45",
+          "#047165",
+          "#1B9687",
+          "#27BEAB",
+          "#47E5CF",
+          "#BCFEF2"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section headers, sheet titles (.headline)."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Clip names in rows (.body)."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Chip text, minor metadata (.caption2)."
+      },
+      "badge": {
+        "displayName": "Badge",
+        "purpose": "Overlay text on thumbnails and blocks; 11pt floor."
+      },
+      "scene-take": {
+        "displayName": "Scene/Take",
+        "purpose": "The monospaced '1B T1' code."
+      }
+    },
+    "shadows": [
+      {
+        "name": "icon-legibility",
+        "value": "0 0 2px rgba(0,0,0,.6)",
+        "purpose": "Only under icons sitting on footage (map pins, circled star)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "panel",
+        "value": "easeOut 220ms (cross-fade 150ms under Reduce Motion)",
+        "purpose": "Detail panel in/out."
+      },
+      {
+        "name": "scroll-to-section",
+        "value": "easeOut 300ms (instant under Reduce Motion)",
+        "purpose": "Sketch jumps to a new section."
+      },
+      {
+        "name": "shimmer",
+        "value": "linear 1.1s loop (static tile under Reduce Motion)",
+        "purpose": "Thumbnail loading placeholder."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "content-compact",
+        "value": "≈430pt (1040pt window + detail panel)"
+      },
+      {
+        "name": "content-regular",
+        "value": "≈790pt (1040pt window)"
+      },
+      {
+        "name": "window-min",
+        "value": "1040pt"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "One per bar: Detect, Read with AI, Add.",
+      "html": "<button class=\"ds-btn-primary\">Detect Scenes &amp; Takes (94)</button>",
+      "css": ".ds-btn-primary{font-family:-apple-system,'SF Pro Text',system-ui,sans-serif;background:#FFB020;color:#1A1A1E;font-size:12px;font-weight:600;padding:3px 10px;border:none;border-radius:8px;transition:background .15s}.ds-btn-primary:hover{background:#FFC14D}.ds-btn-primary:active{background:#C98A1A}.ds-btn-primary:focus-visible{outline:3px solid rgba(255,176,32,.45);outline-offset:1px}"
+    },
+    {
+      "name": "Bordered Button",
+      "kind": "button",
+      "refersTo": "button-bordered",
+      "description": "Secondary actions; collapses to icon-only when narrow.",
+      "html": "<button class=\"ds-btn\">Sort by Scene/Take</button>",
+      "css": ".ds-btn{font-family:-apple-system,'SF Pro Text',system-ui,sans-serif;background:#2B2B31;color:#F2F2F5;font-size:12px;padding:3px 10px;border:1px solid #3A3A42;border-radius:8px;transition:background .15s}.ds-btn:hover{background:#33333A}.ds-btn:focus-visible{outline:3px solid rgba(255,176,32,.45);outline-offset:1px}"
+    },
+    {
+      "name": "Evidence Chip",
+      "kind": "chip",
+      "refersTo": "chip-evidence",
+      "description": "How a reading was made: Slate, Audio, Tail slate, AI, Manual.",
+      "html": "<span class=\"ds-chip\"><svg width=\"10\" height=\"10\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\"><path d=\"M3 12h3l3-8 6 16 3-8h3\"/></svg>Audio</span>",
+      "css": ".ds-chip{font-family:-apple-system,'SF Pro Text',system-ui,sans-serif;display:inline-flex;align-items:center;gap:4px;background:#2B2B31;color:#BEBEC8;font-size:10px;padding:1px 6px;border-radius:999px}"
+    },
+    {
+      "name": "Shot-Size Chip",
+      "kind": "chip",
+      "refersTo": "chip-shot-size",
+      "description": "The shot size a user assigned.",
+      "html": "<span class=\"ds-size\">MCU</span>",
+      "css": ".ds-size{font-family:-apple-system,'SF Pro Text',system-ui,sans-serif;background:#FFB020;color:#1A1A1E;font-size:11px;font-weight:600;padding:1px 6px;border-radius:999px}"
+    },
+    {
+      "name": "Scene/Take Badge",
+      "kind": "custom",
+      "refersTo": "badge-scene-take",
+      "description": "Thumbnail overlay for slated clips.",
+      "html": "<span class=\"ds-st\">1B T3 · MCU</span>",
+      "css": ".ds-st{font-family:ui-monospace,'SF Mono',monospace;background:rgba(242,242,245,.9);color:#1A1A1E;font-size:11px;font-weight:700;padding:2px 5px;border-radius:3px}"
+    },
+    {
+      "name": "Clip Row",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "A take in Scenes & Takes: thumbnail, name, chips, filename, duration.",
+      "html": "<div class=\"ds-row\" tabindex=\"0\"><div class=\"ds-row-thumb\"></div><div><div class=\"ds-row-name\">1B T3 <span class=\"ds-size\">MCU</span></div><div class=\"ds-row-file\">C2512.MP4</div></div><span class=\"ds-row-dur\">0:43</span></div>",
+      "css": ".ds-row{font-family:-apple-system,'SF Pro Text',system-ui,sans-serif;display:flex;align-items:center;gap:12px;padding:6px 10px;background:#1A1A1E;border-radius:6px}.ds-row:hover{background:#222227}.ds-row:focus-visible{outline:2px solid #FFB020}.ds-row-thumb{width:72px;height:48px;border-radius:4px;background:linear-gradient(135deg,#3A3A42,#2B2B31)}.ds-row-name{color:#F2F2F5;font-size:13px;font-weight:600}.ds-row-file{color:#9696A0;font-size:11px}.ds-row-dur{margin-left:auto;color:#9696A0;font-size:11px;font-variant-numeric:tabular-nums}.ds-size{background:#FFB020;color:#1A1A1E;font-size:11px;font-weight:600;padding:1px 6px;border-radius:999px}"
+    },
+    {
+      "name": "Sketch Block",
+      "kind": "custom",
+      "refersTo": "sketch-block",
+      "description": "A shot in the Sketch: scene stripe, thumbnail, label, note.",
+      "html": "<div class=\"ds-block\" tabindex=\"0\"><div class=\"ds-block-stripe\"></div><div class=\"ds-block-thumb\"></div><div class=\"ds-block-label\">2D T1 <b>OTS</b></div><div class=\"ds-block-note\">0:52</div></div>",
+      "css": ".ds-block{font-family:-apple-system,'SF Pro Text',system-ui,sans-serif;width:140px;background:#2B2B31;border-radius:6px;overflow:hidden;border:2px solid transparent}.ds-block:hover{border-color:#3A3A42}.ds-block:focus-visible{border-color:#FFB020}.ds-block-stripe{height:4px;background:#5BC0EB}.ds-block-thumb{height:52px;background:linear-gradient(135deg,#3A3A42,#222227)}.ds-block-label{color:#F2F2F5;font-size:11px;font-weight:600;padding:3px 5px 0}.ds-block-label b{color:#BEBEC8;font-weight:600}.ds-block-note{color:#9696A0;font-size:10px;padding:0 5px 4px}"
+    },
+    {
+      "name": "Sketch Group",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "A named run of shots that collapses to one block.",
+      "html": "<div class=\"ds-group\"><div class=\"ds-group-head\">▾ <b>Convo — Maya / Jai OTS</b> <span>4 · 1:58</span></div><div class=\"ds-group-strip\"><i style=\"background:#5BC0EB\"></i><i style=\"background:#5BC0EB\"></i><i style=\"background:#A78BFA\"></i><i style=\"background:#5BC0EB\"></i></div></div>",
+      "css": ".ds-group{font-family:-apple-system,'SF Pro Text',system-ui,sans-serif;width:220px;background:rgba(255,176,32,.06);border:1px solid rgba(255,176,32,.35);border-radius:8px;padding:6px}.ds-group:hover{border-color:#FFB020}.ds-group-head{color:#BEBEC8;font-size:11px}.ds-group-head b{color:#F2F2F5}.ds-group-head span{color:#9696A0}.ds-group-strip{display:flex;gap:2px;margin-top:6px}.ds-group-strip i{flex:1;height:6px;border-radius:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Dark Edit Bay",
+    "overview": "The Vault is the quiet room an editor sits in to judge picture. The walls are near-black, the light is low and steady, and the footage is always the brightest thing on screen. Everything the app draws — panels, chips, labels — stays a step below the image, so a thumbnail or a slate reads before the interface around it. Warmth comes from a single source, Tungsten Amber, the colour of a practical bulb, and it marks only what the editor is acting on: the primary action, the circled take, the selection.\n\nThe mood is quiet and precise. Controls are native macOS controls on tonal charcoal layers separated by hairlines, never by shadows; density is that of a logging tool, where a row carries a clip's whole identity (scene/take, shot size, location, evidence of how it was read) without shouting. Personality lives in the details that belong to film: the monospaced \"1B T1\" badge, the per-scene colours that make an interlaced cut readable at a glance, the circled-take star.\n\nDark is chosen from the use scene — dim rooms, colour-critical viewing — not as a category default. Light appearance is intentionally not offered; Increase Contrast is honoured instead.",
+    "keyCharacteristics": [
+      "Footage is the brightest element; UI stays tonal and low.",
+      "One warm accent (Tungsten Amber) for action, selection and keepers — nothing decorative.",
+      "Tonal layering + 1px hairlines for depth; no shadows on panels.",
+      "Native macOS controls, SF Pro and SF Symbols throughout.",
+      "Film-native signifiers: scene/take badges, scene colours, circled takes, slate evidence chips.",
+      "Every text tier clears WCAG AA (4.5:1) on every surface, including a selected row."
+    ],
+    "rules": [
+      {
+        "name": "The One Light Rule",
+        "body": "Tungsten Amber is the only warm UI colour. It marks what the editor is acting on — never decoration, never large fills behind text-heavy areas.",
+        "section": "colors"
+      },
+      {
+        "name": "The Scene Colours Are Data Rule",
+        "body": "The scene palette only ever encodes which scene a shot belongs to. It never styles chrome, states, or emphasis.",
+        "section": "colors"
+      },
+      {
+        "name": "The No Gray Text Below AA Rule",
+        "body": "Text uses the three text tokens only. Offline Gray and Hairline never carry words.",
+        "section": "colors"
+      },
+      {
+        "name": "The Eleven-Point Floor Rule",
+        "body": "Overlay text on thumbnails, blocks and chips is never smaller than 11pt; icons beside it may be 9–10pt.",
+        "section": "typography"
+      },
+      {
+        "name": "The Mono Means Measurement Rule",
+        "body": "Monospace is only for scene/take codes and runtimes (via monospaced digits) — never as a \"technical\" costume.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tonal Layers Rule",
+        "body": "A surface above another is one step lighter on the charcoal ladder and divided by a hairline. Panels never cast shadows.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** keep the footage the brightest thing on screen; chrome stays on the charcoal ladder.",
+      "**Do** use Tungsten Amber (#FFB020) only for the primary action, selection and circled takes.",
+      "**Do** use Text Tertiary (#9696A0) as the lowest text tone — never Offline Gray for words.",
+      "**Do** give every icon-only control a tooltip and an accessibility label that names its object.",
+      "**Do** let action bars step down (labels → icons → More menu) rather than truncate or clip.",
+      "**Do** honour Reduce Motion (cross-fade instead of slide, still placeholders instead of shimmer) and Increase Contrast (lifted text and hairline tokens).",
+      "**Do** register every library edit with the window's undo manager."
+    ],
+    "donts": [
+      "**Don't** add a light appearance or a second accent colour.",
+      "**Don't** put shadows on panels, cards or blocks.",
+      "**Don't** use emoji or Unicode glyphs as icons — SF Symbols only.",
+      "**Don't** set overlay text below 11pt.",
+      "**Don't** use scene colours for anything but which scene a shot belongs to.",
+      "**Don't** build custom tap-to-select rows; use native List selection so keyboard and VoiceOver work."
+    ]
+  }
+}

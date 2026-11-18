@@ -50,9 +50,12 @@ extension LibraryStore {
 
     /// Add clips (in the given order) to a section at `index` (end if nil).
     /// Creates a first section if the sketch has none.
-    func insertSketchClips(_ projectID: UUID, _ itemIDs: [UUID], into sectionID: UUID?, at index: Int? = nil) {
+    func insertSketchClips(_ projectID: UUID, _ itemIDs: [UUID], into sectionID: UUID?, at index: Int? = nil,
+                           inGroup group: UUID? = nil) {
         guard !itemIDs.isEmpty else { return }
-        mutateSketch(projectID) { $0.insert(itemIDs.map { SketchBlock(kind: .clip($0)) }, into: sectionID, at: index) }
+        mutateSketch(projectID) {
+            $0.insert(itemIDs.map { SketchBlock(kind: .clip($0)) }, into: sectionID, at: index, inGroup: group)
+        }
     }
 
     func addSketchCard(_ projectID: UUID, text: String, into sectionID: UUID?) {
@@ -62,8 +65,33 @@ extension LibraryStore {
 
     /// Move a block to `index` in a section (same or different). `index` is in
     /// the destination's coordinates before removal.
-    func moveSketchBlock(_ projectID: UUID, _ blockID: UUID, to sectionID: UUID, at index: Int?) {
-        mutateSketch(projectID) { $0.move(blockID, to: sectionID, at: index) }
+    func moveSketchBlock(_ projectID: UUID, _ blockID: UUID, to sectionID: UUID, at index: Int?,
+                         inGroup group: UUID? = nil) {
+        mutateSketch(projectID) { $0.move(blockID, to: sectionID, at: index, inGroup: group) }
+    }
+
+    // MARK: Groups
+
+    /// Bind blocks into a named group ("Convo", "Establishing B-roll").
+    @discardableResult
+    func groupSketchBlocks(_ projectID: UUID, _ ids: Set<UUID>, title: String = "Group") -> UUID? {
+        var id: UUID?
+        mutateSketch(projectID) { id = $0.group(ids, title: title) }
+        return id
+    }
+
+    func ungroupSketchBlock(_ projectID: UUID, _ groupID: UUID) {
+        mutateSketch(projectID) { $0.ungroup(groupID) }
+    }
+
+    func setSketchGroupCollapsed(_ projectID: UUID, _ groupID: UUID, _ collapsed: Bool) {
+        mutateSketch(projectID) { $0.setGroupCollapsed(groupID, collapsed) }
+    }
+
+    func renameSketchGroup(_ projectID: UUID, _ groupID: UUID, to title: String) {
+        let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return }
+        mutateSketch(projectID) { $0.renameGroup(groupID, to: t) }
     }
 
     func removeSketchBlocks(_ projectID: UUID, _ blockIDs: Set<UUID>) {
@@ -148,6 +176,7 @@ extension LibraryStore {
     // MARK: Runtime & shot list
 
     func sketchDuration(_ block: SketchBlock) -> Double {
+        if let g = block.group { return g.blocks.reduce(0) { $0 + sketchDuration($1) } }
         if let id = block.itemID { return item(id)?.duration ?? 0 }
         return SketchBlock.cardSeconds
     }
@@ -158,14 +187,14 @@ extension LibraryStore {
 
     /// Numbered shot list of the whole sketch, repeats included.
     func sketchShotListCSV(_ projectID: UUID, copiedNames: [UUID: String] = [:]) -> String {
-        var rows = ["#,section,starts_at,type,name,scene,take,shot_size,location,circled,duration,note,original_file,copied_as"]
+        var rows = ["#,section,group,starts_at,type,name,scene,take,shot_size,location,circled,duration,note,original_file,copied_as"]
         var n = 0
         var clock = 0.0
         for section in sketch(for: projectID).sections {
-            for block in section.blocks {
+            for (block, groupTitle) in section.blocks.flatMap({ b in b.leaves.map { ($0, b.group?.title ?? "") } }) {
                 n += 1
                 let d = sketchDuration(block)
-                var fields = [String(n), section.title, Self.timecode(clock)]
+                var fields = [String(n), section.title, groupTitle, Self.timecode(clock)]
                 if let id = block.itemID, let it = item(id) {
                     fields += [it.isInsert ? "insert" : "clip", it.displayName, it.effectiveScene ?? "",
                                it.effectiveSceneTake?.take.map(String.init) ?? "", it.shotSize ?? "",

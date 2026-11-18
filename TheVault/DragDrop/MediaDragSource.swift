@@ -61,6 +61,9 @@ final class MediaDragCoordinator: NSObject, NSDraggingSource {
 // MARK: - The NSView that starts the drag
 
 final class MediaDragSourceView: NSView {
+    // A mouse-handling layer only — VoiceOver reads the SwiftUI cell beneath.
+    override func isAccessibilityElement() -> Bool { false }
+
     var onSelect: ((NSEvent.ModifierFlags) -> Void)?
     var onDoubleClick: (() -> Void)?
     var urlsToDrag: (() -> [URL])?
@@ -197,6 +200,10 @@ extension View {
                 urlsToDrag: { store.dragURLs(startingFrom: itemID) },
                 isSelected: { store.selection.contains(itemID) }
             )
+            .accessibilityHidden(true)
         )
+        // VoiceOver / Full Keyboard Access: activating the cell selects it.
+        .accessibilityAction { store.handleSelect(itemID, in: orderedIDs(), modifiers: []) }
+        .accessibilityAction(named: "Show Details") { store.detailItemID = itemID }
     }
 }

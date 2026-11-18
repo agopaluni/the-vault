@@ -8,31 +8,40 @@
 //
 
 import SwiftUI
+import AppKit
 
 enum Theme {
-    // Backgrounds (deep neutrals)
+    // Backgrounds (deep neutrals). Dark by intent: editors grade and cut in dim
+    // rooms, and the footage should be the brightest thing on screen.
     static let background       = Color(hex: "#1A1A1E")!      // app background
     static let surface          = Color(hex: "#222227")!      // panels / cards
     static let surfaceRaised     = Color(hex: "#2B2B31")!     // raised controls
     static let surfaceHover     = Color(hex: "#33333A")!
-    static let stroke           = Color(hex: "#3A3A42")!      // hairline borders
+    static var stroke: Color { increaseContrast ? Color(hex: "#5A5A66")! : Color(hex: "#3A3A42")! }
 
     // Accent — warm amber
     static let accent           = Color(hex: "#FFB020")!
     static let accentMuted      = Color(hex: "#C98A1A")!
 
-    // Text
+    // Text. Every tier clears WCAG AA (4.5:1) on every surface, including a
+    // selected row; Increase Contrast lifts each tier further.
     static let textPrimary      = Color(hex: "#F2F2F5")!
-    static let textSecondary    = Color(hex: "#A0A0AA")!
-    static let textTertiary     = Color(hex: "#6E6E78")!
+    static var textSecondary: Color { increaseContrast ? Color(hex: "#D6D6DE")! : Color(hex: "#BEBEC8")! }
+    static var textTertiary: Color { increaseContrast ? Color(hex: "#B4B4BE")! : Color(hex: "#9696A0")! }
 
     // Status
     static let online           = Color(hex: "#7DD957")!
-    static let offline          = Color(hex: "#6E6E78")!
+    static let offline          = Color(hex: "#6E6E78")!   // dots/icons only, never text
+    static let danger           = Color(hex: "#FF7A6E")!   // errors, mistake flags, destructive state
+    static let warning          = Color(hex: "#F5A524")!   // needs-attention text
+    static let dangerFill       = Color(hex: "#C7362B")!   // behind white text (5.3:1)
 
     // Geometry
     static let cornerRadius: CGFloat = 8
     static let thumbnailCorner: CGFloat = 6
+
+    /// System Settings ▸ Accessibility ▸ Display ▸ Increase contrast.
+    static var increaseContrast: Bool { NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast }
 }
 
 extension Color {

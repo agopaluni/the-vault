@@ -59,6 +59,10 @@ struct TheVaultApp: App {
 /// Menu-bar commands (File ▸ Add Source…, view switching, selection utilities).
 struct VaultCommands: Commands {
     @ObservedObject var store: LibraryStore
+    /// Present while the Sketch tab is on screen.
+    @FocusedValue(\.sketchCommands) private var sketch
+    /// Present while a film's Log step is on screen.
+    @FocusedValue(\.logCommands) private var log
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
@@ -70,10 +74,73 @@ struct VaultCommands: Commands {
                 Button(mode.rawValue) { store.viewMode = mode }
             }
             Divider()
-            Button("Select All") { store.selectAll() }
+            // In the Sketch, ⌘A selects every block; elsewhere, every clip shown.
+            Button("Select All") { if let sketch { sketch.selectAll() } else { store.selectAll() } }
                 .keyboardShortcut("a", modifiers: .command)
             Button("Deselect All") { store.clearSelection() }
                 .keyboardShortcut("a", modifiers: [.command, .shift])
+        }
+        CommandMenu("Log") {
+            Button("Next Clip to Check") { log?.nextUnsure() }
+                .keyboardShortcut("]", modifiers: .command)
+                .disabled(log?.hasUnsure != true)
+            Button("Previous Clip to Check") { log?.previousUnsure() }
+                .keyboardShortcut("[", modifiers: .command)
+                .disabled(log?.hasUnsure != true)
+            Divider()
+            Button("Edit Slate…") { log?.edit() }
+                .keyboardShortcut("e", modifiers: .command)
+                .disabled(log?.canEdit != true)
+            Button("Circle Take") { log?.toggleCircle() }
+                .keyboardShortcut("k", modifiers: .command)
+                .disabled(log?.hasSelection != true)
+            Button("Mark NG") { log?.toggleNG() }
+                .keyboardShortcut("k", modifiers: [.command, .shift])
+                .disabled(log?.hasSelection != true)
+            Button("Mark Usable") { log?.setKeeper(.usable) }
+                .disabled(log?.hasSelection != true)
+            Divider()
+            Button("Set Location…") { log?.setLocation() }
+                .keyboardShortcut("l", modifiers: .command)
+                .disabled(log?.hasSelection != true)
+            Menu("Shot Size") {
+                ForEach(Array((log?.shotSizes ?? ShotSize.defaults).prefix(9).enumerated()), id: \.offset) { i, size in
+                    Button(ShotSize.longName(size).map { "\(size) — \($0)" } ?? size) { log?.setShotSize(size) }
+                        .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .control)
+                }
+                Divider()
+                Button("None") { log?.setShotSize(nil) }
+                    .keyboardShortcut("0", modifiers: .control)
+            }
+            .disabled(log?.hasSelection != true)
+        }
+        CommandMenu("Sketch") {
+            Button("New Section") { sketch?.addSection() }
+                .keyboardShortcut("n", modifiers: [.command, .shift])
+                .disabled(sketch == nil)
+            Button("Add Card") { sketch?.addCard() }
+                .keyboardShortcut("n", modifiers: [.command, .option])
+                .disabled(sketch == nil)
+            Divider()
+            Button("Move Block Left") { sketch?.moveLeft() }
+                .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
+                .disabled(sketch?.canMove != true)
+            Button("Move Block Right") { sketch?.moveRight() }
+                .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
+                .disabled(sketch?.canMove != true)
+            Button("Group Selection…") { sketch?.group() }
+                .keyboardShortcut("g", modifiers: .command)
+                .disabled(sketch?.canGroup != true)
+            Button("Ungroup") { sketch?.ungroup() }
+                .keyboardShortcut("g", modifiers: [.command, .shift])
+                .disabled(sketch?.canUngroup != true)
+            Button("Delete Selection") { sketch?.delete() }
+                .keyboardShortcut(.delete, modifiers: .command)
+                .disabled(sketch?.canDelete != true)
+            Divider()
+            Button("Show/Hide Bin") { sketch?.toggleBin() }
+                .keyboardShortcut("b", modifiers: [.command, .option])
+                .disabled(sketch == nil)
         }
         CommandMenu("Selection") {
             Button("Reveal in Finder") {

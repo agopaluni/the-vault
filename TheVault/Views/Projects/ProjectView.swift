@@ -2,11 +2,15 @@
 //  ProjectView.swift
 //  The Vault
 //
-//  A single project, with three modes:
-//   • All      — ordered members, drag to reorder, drag out to other apps.
-//   • Flagged  — AI-flagged mistake/low-quality clips with reason chips and
-//                bulk Approve / Discard (non-destructive — never deletes files).
-//   • Content  — members grouped by content tag (talking head, B-roll, …).
+//  A project is four steps, in the order the work happens before the edit:
+//
+//   1 Footage  — add the card/folder, pick what belongs in the project.
+//   2 Log      — films: scenes & takes (fix only what the machine is unsure
+//                of, circle keepers). Other projects: flagged clips + content.
+//   3 Sketch   — block out the cut.
+//   4 Hand Off — a file your editor opens, or renamed copies.
+//
+//  ⌘1–⌘4 jump between steps; the project remembers the step you were on.
 //
 
 import SwiftUI
@@ -17,452 +21,578 @@ struct ProjectView: View {
     @EnvironmentObject private var settings: AppSettings
     let projectID: UUID
 
-    enum Mode: String, CaseIterable, Identifiable {
-        case all = "In Project"
-        case sourceMedia = "Source Media"
-        case flagged = "Flagged"
-        case content = "By Content"
-        case slates = "Scenes & Takes"
-        case sketch = "Sketch"
+    enum Step: String, CaseIterable, Identifiable {
+        case footage, log, sketch, handOff
         var id: String { rawValue }
+        var number: Int { (Self.allCases.firstIndex(of: self) ?? 0) + 1 }
+        var title: String {
+            switch self {
+            case .footage: return "Footage"
+            case .log: return "Log"
+            case .sketch: return "Sketch"
+            case .handOff: return "Hand Off"
+            }
+        }
     }
 
-    /// Scenes & Takes only applies to Film projects.
-    private var modes: [Mode] {
-        Mode.allCases.filter { $0 != .slates || project?.type == .film }
-    }
-    private var isFilm: Bool { project?.type == .film }
-    @State private var mode: Mode = .all
-    @State private var renamingSource: Source?
-    @State private var renameText = ""
-    @State private var confirmClearProject = false
+    @State private var step: Step = .footage
+    @State private var projectAction: ProjectAction?
+    @State private var confirmClear = false
 
     private var project: Project? { store.project(projectID) }
+    private var isFilm: Bool { project?.type == .film }
     private var items: [MediaItem] { store.items(inProject: projectID) }
-    private var projectSources: [Source] { store.sources(ownedBy: projectID) }
-    private var flaggedItems: [MediaItem] {
-        items.filter { !$0.qualityFlags.isEmpty }
-            .sorted { a, b in
-                let am = a.qualityFlags.contains { $0.isMistake }
-                let bm = b.qualityFlags.contains { $0.isMistake }
-                if am != bm { return am }               // mistakes first
-                return a.qualityFlags.count > b.qualityFlags.count
-            }
-    }
+    private var noun: String { isFilm ? "film" : "project" }
 
     var body: some View {
         VStack(spacing: 0) {
-            projectHeader
+            header
+            stepBar
             Divider().overlay(Theme.stroke)
             content
         }
         .background(Theme.background)
-        .onAppear { store.setVisibleItems(items.map(\.id)) }
-        .onChange(of: items.map(\.id)) { ids in
-            if mode != .sourceMedia { store.setVisibleItems(ids) }
+        .projectActions($projectAction)
+        .onAppear {
+            step = store.lastStep(for: projectID).flatMap(Step.init(rawValue:)) ?? defaultStep
+            store.setVisibleItems(items.map(\.id))
         }
-        .onChange(of: mode) { newMode in
-            if newMode != .sourceMedia { store.setVisibleItems(items.map(\.id)) }
+        .onChange(of: step) { newStep in
+            store.setLastStep(newStep.rawValue, for: projectID)
+            store.clearSelection()
         }
-        .sheet(item: $renamingSource) { source in
-            RenameSourceSheet(source: source, text: $renameText) { newName in
-                store.renameSource(source.id, to: newName)
+        .confirmationDialog("Remove all \(items.count) clips from this \(noun)?",
+                            isPresented: $confirmClear, titleVisibility: .visible) {
+            Button("Remove All", role: .destructive) {
+                store.clearProjectMembers(projectID)
+                store.clearSelection()
+                step = .footage
             }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("Your sources and footage stay exactly as they are — this only clears which clips are in the \(noun), so you can pick again. Edit ▸ Undo puts them back.")
         }
     }
+
+    /// A new project starts at Footage; one with clips at Log.
+    private var defaultStep: Step { items.isEmpty ? .footage : .log }
 
     @ViewBuilder
     private var content: some View {
-        switch mode {
-        case .sourceMedia:
-            SourceMediaView(projectID: projectID)
-        case .all:
-            if items.isEmpty { emptyState } else { orderedList }
-        case .flagged:
-            if items.isEmpty { emptyState } else {
-                FlaggedTriageView(projectID: projectID, items: flaggedItems)
-            }
-        case .content:
-            if items.isEmpty { emptyState } else { ContentGroupView(items: items) }
-        case .slates:
-            if items.isEmpty { emptyState } else { SlatesView(projectID: projectID) }
+        switch step {
+        case .footage:
+            FootageStepView(projectID: projectID)
+        case .log:
+            if items.isEmpty { needsFootage("Pick the clips that belong in this \(noun) first.") }
+            else if isFilm { SlatesView(projectID: projectID) }
+            else { NonFilmLogView(projectID: projectID) }
         case .sketch:
-            if items.isEmpty { emptyState } else { SketchView(projectID: projectID) }
+            if items.isEmpty { needsFootage("The Sketch is built from the clips in this \(noun).") }
+            else { SketchView(projectID: projectID) }
+        case .handOff:
+            HandOffView(projectID: projectID, openLog: { step = .log })
         }
     }
 
-    // MARK: Header
+    private func needsFootage(_ detail: String) -> some View {
+        VStack(spacing: 12) {
+            Image(systemName: "tray").font(.system(size: 36)).foregroundStyle(Theme.textTertiary)
+            Text("No clips in this \(noun) yet").font(.headline).foregroundStyle(Theme.textSecondary)
+            Text(detail).font(.callout).foregroundStyle(Theme.textTertiary)
+            Button { step = .footage } label: { Label("Go to Footage", systemImage: "arrow.left") }
+                .buttonStyle(.borderedProminent).tint(Theme.accent)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
 
-    private var projectHeader: some View {
-        VStack(spacing: 8) {
-            HStack {
+    // MARK: Header — stable: it doesn't change shape when you select clips
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
                 if let project {
                     Image(systemName: project.type.symbolName)
-                        .foregroundStyle(Color(hex: project.type.accentHex) ?? Theme.accent)
+                        .font(.title3)
+                        .foregroundStyle(Theme.textSecondary)
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(project.name).font(.headline).foregroundStyle(Theme.textPrimary)
-                        Text("\(project.type.displayName) · \(items.count) in project · "
-                             + "\(store.poolItemsNotInProject(projectID).count) available · "
-                             + "\(flaggedItems.count) flagged")
-                            .font(.caption).foregroundStyle(Theme.textTertiary)
+                        Text(project.name).font(.title3.weight(.semibold)).foregroundStyle(Theme.textPrimary)
+                            .lineLimit(1)
+                        Text(subtitle(project)).font(.caption).foregroundStyle(Theme.textTertiary)
                     }
                 }
-                Spacer()
-                if store.selection.isEmpty {
-                    let ids = Set(items.map(\.id))
-                    let toAnalyze = store.analyzableCount(ids, force: false)
-                        + (isFilm ? store.slateDetectableItems(ids, force: false).count : 0)
-                    Button {
-                        store.analyze(ids, force: false)
-                        // Film projects also read slates (scene/take) on-device.
-                        if isFilm { store.detectSlates(ids) }
-                    } label: {
-                        Label(toAnalyze > 0 ? "Analyze (\(toAnalyze))" : "Analyzed",
-                              systemImage: "wand.and.stars")
-                    }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                        .disabled(store.isAnalyzing || store.isDetectingSlates || toAnalyze == 0)
-                    enhanceButton
-                    projectMenu
-                }
+                Spacer(minLength: 12)
+                readFootageControl
+                moreMenu
             }
             if let error = store.enhancementError {
                 Label(error, systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(Color.red)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .font(.caption).foregroundStyle(Theme.danger)
             }
-            sourcesBar
-            Picker("Mode", selection: $mode) {
-                ForEach(modes) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented)
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.top, 10).padding(.bottom, 6)
         .background(Theme.surface)
     }
 
-    /// This project's own sources (separate from the browser's global sources),
-    /// with add / rename / analyze / remove.
-    private var sourcesBar: some View {
-        FlowLayout(spacing: 6) {
-            ForEach(projectSources) { source in
-                HStack(spacing: 4) {
-                    Circle().fill(source.isAvailable ? Theme.online : Theme.offline)
-                        .frame(width: 6, height: 6)
-                    Image(systemName: source.mediaType.symbolName).font(.system(size: 9))
-                    Text(source.label).font(.caption)
-                    Text("\(source.indexedItemCount)").font(.caption2).foregroundStyle(Theme.textTertiary)
-                }
-                .padding(.horizontal, 8).padding(.vertical, 4)
-                .background(Capsule().fill(Theme.surfaceRaised))
-                .foregroundStyle(source.isAvailable ? Theme.textPrimary : Theme.textTertiary)
-                .contextMenu {
-                    Button("Analyze Footage") { store.analyzeSource(source.id) }
-                        .disabled(store.isAnalyzing || !source.isAvailable)
-                    Button("Rename…") { renameText = source.label; renamingSource = source }
-                    Button("Reveal in Finder") { NSWorkspace.shared.reveal([source.url]) }
-                    Divider()
-                    // Detaches from this project; the source survives if the
-                    // browser or another project still uses it.
-                    Button("Remove from Project", role: .destructive) {
-                        store.detachSource(source.id, fromProject: projectID)
-                    }
-                }
-                .help(sourceTooltip(source))
-            }
+    private func subtitle(_ project: Project) -> String {
+        let sources = store.sources(ownedBy: projectID).count
+        return "\(project.type.displayName) · \(items.count) clip\(items.count == 1 ? "" : "s") · "
+            + "\(sources) source\(sources == 1 ? "" : "s")"
+    }
 
-            Button { addProjectSource() } label: {
-                Label("Add Source", systemImage: "plus")
-                    .font(.caption)
-                    .padding(.horizontal, 8).padding(.vertical, 4)
-                    .background(Capsule().strokeBorder(Theme.stroke))
+    /// The one free, on-device pass: quality check + slates (films). Shows
+    /// progress while it runs and steps aside when everything's been read.
+    @ViewBuilder
+    private var readFootageControl: some View {
+        let ids = Set(items.map(\.id))
+        let unread = store.unreadItems(ids, film: isFilm).count
+        if store.isReadingFootage {
+            HStack(spacing: 8) {
+                ProgressView(value: store.isDetectingSlates ? store.slateProgress : store.analysisProgress)
+                    .frame(width: 90)
+                Text(store.isDetectingSlates ? "Reading slates…" : "Checking footage…")
+                    .font(.caption).foregroundStyle(Theme.textSecondary)
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(Theme.accent)
+        } else if unread > 0 {
+            Button { store.readFootage(ids, film: isFilm) } label: {
+                Label("Read Footage (\(unread))", systemImage: "wand.and.stars")
+            }
+            // The next step only while sorting; later steps keep their own primary action.
+            .buttonStyle(.borderedProminent)
+            .tint(step == .footage || step == .log ? Theme.accent : Theme.surfaceRaised)
+            .controlSize(.small)
+            .help(isFilm
+                  ? "Read \(unread) clip(s) on this Mac — slates, callouts and a quality check. Free; nothing is uploaded."
+                  : "Check \(unread) clip(s) on this Mac for quality problems and content. Free; nothing is uploaded.")
+        } else if !items.isEmpty {
+            Label("All read", systemImage: "checkmark.circle")
+                .font(.caption).foregroundStyle(Theme.textTertiary)
+                .help("Every clip in this \(noun) has been read on this Mac")
         }
     }
 
-    /// Notes when a folder is shared, so removing it reads as non-destructive.
-    private func sourceTooltip(_ source: Source) -> String {
-        var parts = [source.path, "\(source.indexedItemCount) clips"]
-        let others = source.projectIDs.subtracting([projectID]).count
-        if source.isGlobal { parts.append("also in Video Browser") }
-        if others > 0 { parts.append("also in \(others) other project\(others == 1 ? "" : "s")") }
-        if !source.isAvailable { parts.append("disconnected") }
-        return parts.joined(separator: " · ")
-    }
-
-    private func addProjectSource() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.allowsMultipleSelection = true
-        panel.prompt = "Add"
-        guard panel.runModal() == .OK else { return }
-        for url in panel.urls { store.addProjectSource(projectID, url: url) }
-    }
-
-    /// Bulk membership actions — curate from scratch, or pull the whole pool in.
-    private var projectMenu: some View {
+    private var moreMenu: some View {
         Menu {
-            Button {
-                store.addItems(Set(store.poolItems(forProject: projectID).map(\.id)),
-                               toProject: projectID)
-            } label: { Label("Add All Source Media", systemImage: "plus.square.on.square") }
-
-            Button(role: .destructive) { confirmClearProject = true } label: {
-                Label("Clear Project Selection…", systemImage: "arrow.counterclockwise")
+            if let project { ProjectMenuItems(project: project, pending: $projectAction) }
+            Divider()
+            let candidates = store.enrichmentCandidates(Set(items.map(\.id))).count
+            Button(store.isEnhancing ? "Tagging with Claude…" : "Tag Content with Claude (\(candidates))…") {
+                store.enhanceItems(Set(items.map(\.id)), apiKey: settings.claudeKey() ?? "")
             }
-            .disabled(items.isEmpty)
+            .disabled(!settings.hasClaudeKey || store.isEnhancing || candidates == 0)
+            Button("Remove All Clips from \(isFilm ? "Film" : "Project")…") { confirmClear = true }
+                .disabled(items.isEmpty)
         } label: {
             Image(systemName: "ellipsis.circle")
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
-        .confirmationDialog("Remove all \(items.count) clips from this project?",
-                            isPresented: $confirmClearProject, titleVisibility: .visible) {
-            Button("Remove All", role: .destructive) {
-                store.clearProjectMembers(projectID)
-                store.clearSelection()
-                mode = .sourceMedia
-            }
-            Button("Cancel", role: .cancel) { }
-        } message: {
-            Text("Your sources, footage, and files stay exactly as they are — this only clears which clips are selected into the project, so you can pick them yourself.")
-        }
+        .accessibilityLabel("Project actions")
+        .help("Rename, change type, delete, and more")
     }
 
-    /// Claude enrichment. Disabled without a key (points the user to Settings)
-    /// and labeled with how many clips would actually be sent (spends credits).
-    @ViewBuilder
-    private var enhanceButton: some View {
-        let candidates = store.enrichmentCandidates(Set(items.map(\.id))).count
-        Button {
-            store.enhanceItems(Set(items.map(\.id)), apiKey: settings.claudeKey() ?? "")
-        } label: {
-            Label(store.isEnhancing ? "Enhancing…" : "Enhance with AI (\(candidates))",
-                  systemImage: "sparkles")
-        }
-        .buttonStyle(.borderedProminent)
-        .tint(Theme.accent)
-        .controlSize(.small)
-        .disabled(!settings.hasClaudeKey || store.isEnhancing || candidates == 0)
-        .help(settings.hasClaudeKey
-              ? "Send \(candidates) clip(s) to Claude for content tagging"
-              : "Add a Claude API key in Settings ▸ Claude API")
-    }
+    // MARK: Steps
 
-    private var emptyState: some View {
-        let available = store.poolItems(forProject: projectID).count
-        return VStack(spacing: 12) {
-            Image(systemName: "tray").font(.system(size: 40)).foregroundStyle(Theme.textTertiary)
-            Text("No footage added yet").foregroundStyle(Theme.textSecondary)
-            if available > 0 {
-                Text("\(available) clips are available from this project's sources. Pick the ones you want to include.")
-                    .font(.caption).foregroundStyle(Theme.textTertiary)
-                    .multilineTextAlignment(.center).frame(maxWidth: 340)
-                Button { mode = .sourceMedia } label: {
-                    Label("Browse Source Media", systemImage: "square.grid.2x2")
+    private var stepBar: some View {
+        HStack(spacing: 2) {
+            ForEach(Step.allCases) { s in
+                stepButton(s)
+                if s != Step.allCases.last {
+                    Image(systemName: "chevron.compact.right")
+                        .foregroundStyle(Theme.textTertiary.opacity(0.6))
+                        .accessibilityHidden(true)
                 }
-                .buttonStyle(.borderedProminent).tint(Theme.accent)
-            } else {
-                Text("Add a source above to bring in footage, then choose what to include.")
-                    .font(.caption).foregroundStyle(Theme.textTertiary)
-                    .multilineTextAlignment(.center).frame(maxWidth: 340)
             }
+            Spacer()
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.background)
+        .padding(.horizontal, 10)
+        .padding(.bottom, 4)
+        .background(Theme.surface)
     }
 
-    // MARK: All (ordered, reorderable)
-
-    private var orderedList: some View {
-        List {
-            ForEach(items) { item in
-                ProjectRow(item: item)
-                    .listRowBackground(Theme.background)
-                    .onDrag {
-                        if !store.selection.contains(item.id) { store.selection = [item.id] }
-                        return MediaDrag.itemProvider(for: item)
-                    }
-                    .contextMenu { MediaContextMenu(item: item) }
+    private func stepButton(_ s: Step) -> some View {
+        let selected = step == s
+        let badge = stepBadge(s)
+        return Button { step = s } label: {
+            HStack(spacing: 6) {
+                Text("\(s.number)")
+                    .font(.caption2.weight(.bold).monospacedDigit())
+                    .frame(width: 16, height: 16)
+                    .background(Circle().fill(selected ? Theme.accent : Theme.surfaceRaised))
+                    .foregroundStyle(selected ? Color.black : Theme.textSecondary)
+                Text(s.title)
+                    .font(.callout.weight(selected ? .semibold : .regular))
+                    .foregroundStyle(selected ? Theme.textPrimary : Theme.textSecondary)
+                if let badge {
+                    Text(badge.text)
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(badge.attention ? Theme.warning : Theme.textTertiary)
+                }
             }
-            .onMove(perform: move)
-            .onDelete(perform: delete)
+            .padding(.horizontal, 10).padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 6).fill(selected ? Theme.surfaceRaised : .clear))
+            .contentShape(Rectangle())
         }
-        .listStyle(.inset)
-        .scrollContentBackground(.hidden)
-        .background(Theme.background)
+        .buttonStyle(.plain)
+        .keyboardShortcut(KeyEquivalent(Character("\(s.number)")), modifiers: .command)
+        .help("\(s.title) (⌘\(s.number))")
+        .accessibilityLabel("Step \(s.number), \(s.title)" + (badge.map { ", \($0.text)" } ?? ""))
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    private func move(from: IndexSet, to: Int) {
-        var ids = items.map(\.id)
-        ids.move(fromOffsets: from, toOffset: to)
-        store.reorderProject(projectID, to: ids)
-    }
-
-    private func delete(_ offsets: IndexSet) {
-        let ids = Set(offsets.map { items[$0].id })
-        store.removeItems(ids, fromProject: projectID)
+    /// What's waiting in each step.
+    private func stepBadge(_ s: Step) -> (text: String, attention: Bool)? {
+        switch s {
+        case .footage:
+            return items.isEmpty ? ("pick clips", true) : ("\(items.count)", false)
+        case .log:
+            guard !items.isEmpty else { return nil }
+            if isFilm {
+                let unsure = items.filter { $0.kind == .video && $0.effectiveSlateStatus == .needsReview }.count
+                if unsure > 0 { return ("\(unsure) to check", true) }
+                let circled = items.filter { $0.isCircled == true }.count
+                return circled > 0 ? ("\(circled) circled", false) : nil
+            }
+            let flagged = items.filter { !$0.qualityFlags.isEmpty && $0.effectiveReviewState == .unreviewed }.count
+            return flagged > 0 ? ("\(flagged) flagged", true) : nil
+        case .sketch:
+            let n = store.sketch(for: projectID).sections.count
+            return n > 0 ? ("\(n) section\(n == 1 ? "" : "s")", false) : nil
+        case .handOff:
+            return nil
+        }
     }
 }
 
-// MARK: - Source media (the pool you curate from)
+// MARK: - Step 1: Footage (pick what belongs in the project)
 
-/// All media from the project's sources, with an "Add to Project" action.
-/// Clips already in the project are marked so you can see what's left.
-private struct SourceMediaView: View {
+private struct FootageStepView: View {
     @EnvironmentObject private var store: LibraryStore
     let projectID: UUID
 
     enum Scope: String, CaseIterable, Identifiable {
-        case all = "All"
-        case notAdded = "Not Added"
-        case added = "In Project"
+        case all, included, excluded
         var id: String { rawValue }
     }
-    // Default to the full pool so this view never looks empty.
-    @State private var scope: Scope = .all
-    @State private var confirmClear = false
+    @State private var scope: Scope?
+    @State private var renamingSource: Source?
+    @State private var renameText = ""
 
-    private let columns = [GridItem(.adaptive(minimum: 130, maximum: 200), spacing: 8)]
+    private let columns = [GridItem(.adaptive(minimum: 140, maximum: 220), spacing: 8)]
 
+    private var isFilm: Bool { store.project(projectID)?.type == .film }
+    private var noun: String { isFilm ? "film" : "project" }
+    private var allPool: [MediaItem] { store.poolItems(forProject: projectID) }
+    private var memberCount: Int { store.items(inProject: projectID).count }
+    /// Start on everything while nothing's picked; on the picks after that.
+    private var effectiveScope: Scope { scope ?? (memberCount == 0 ? .all : .included) }
+
+    private var offlineSources: Set<UUID> {
+        Set(store.sources(ownedBy: projectID).filter { !$0.isAvailable }.map(\.id))
+    }
+
+    /// Clips on a disconnected drive sink to the end instead of mixing in.
     private var pool: [MediaItem] {
-        let all = store.poolItems(forProject: projectID)
-        switch scope {
-        case .all: return all
-        case .added: return all.filter { $0.projectIDs.contains(projectID) }
-        case .notAdded: return all.filter { !$0.projectIDs.contains(projectID) }
+        let list: [MediaItem]
+        switch effectiveScope {
+        case .all: list = allPool
+        case .included: list = store.items(inProject: projectID)
+        case .excluded: list = allPool.filter { !$0.projectIDs.contains(projectID) }
         }
+        let offline = offlineSources
+        guard !offline.isEmpty else { return list }
+        return list.filter { !offline.contains($0.sourceID) } + list.filter { offline.contains($0.sourceID) }
     }
 
     var body: some View {
+        let pool = self.pool
         VStack(spacing: 0) {
-            toolbar
-            if pool.isEmpty {
-                emptyState
+            sourcesBar
+            if !allPool.isEmpty { toolbar(pool) }
+            if store.isIndexing { indexingLine }
+            if allPool.isEmpty {
+                firstRun
+            } else if pool.isEmpty {
+                emptyScope
             } else {
                 ScrollView {
                     LazyVGrid(columns: columns, spacing: 8) {
-                        ForEach(pool) { item in
-                            cell(item)
-                        }
+                        ForEach(pool) { cell($0, ordered: pool) }
                     }
                     .padding(12)
-                    .padding(.bottom, 56)   // slack so the last row stays reachable
+                    .padding(.bottom, 56)
                 }
             }
         }
         .background(Theme.background)
         .onAppear { store.setVisibleItems(pool.map(\.id)) }
-        .onChange(of: pool.map(\.id)) { ids in store.setVisibleItems(ids) }
+        .onChange(of: pool.map(\.id)) { store.setVisibleItems($0) }
+        .sheet(item: $renamingSource) { source in
+            RenameSourceSheet(source: source, text: $renameText) { store.renameSource(source.id, to: $0) }
+        }
     }
 
-    private var toolbar: some View {
-        HStack(spacing: 10) {
-            Picker("", selection: $scope) {
-                ForEach(Scope.allCases) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented).fixedSize()
+    // Sources: where the footage comes from.
 
-            Text("\(pool.count) clips").font(.caption).foregroundStyle(Theme.textTertiary)
-
-            Spacer()
-
-            // Lets you wipe the current selection and curate from scratch.
-            if !store.items(inProject: projectID).isEmpty {
-                Button(role: .destructive) { confirmClear = true } label: {
-                    Label("Start Fresh", systemImage: "arrow.counterclockwise")
+    private var sourcesBar: some View {
+        let sources = store.sources(ownedBy: projectID)
+        return HStack(alignment: .center, spacing: 8) {
+            Text("Sources").font(.caption.weight(.semibold)).foregroundStyle(Theme.textTertiary)
+            FlowLayout(spacing: 6) {
+                ForEach(sources) { source in
+                    sourceChip(source)
                 }
-                .buttonStyle(.plain).foregroundStyle(Theme.textSecondary)
-                .help("Remove all clips from this project so you can pick them again (files are untouched)")
-            }
-
-            Button("Select All") { store.selectAll(ids: pool.map(\.id)) }
-                .buttonStyle(.plain).foregroundStyle(Theme.textSecondary)
-                .disabled(pool.isEmpty)
-
-            if !store.selection.isEmpty {
-                Button { store.clearSelection() } label: { Text("Clear") }
-                    .buttonStyle(.plain).foregroundStyle(Theme.textSecondary)
-
-                Button {
-                    store.addItems(store.selection, toProject: projectID)
-                    store.clearSelection()
-                } label: {
-                    Label("Add to Project (\(store.selection.count))", systemImage: "plus.circle.fill")
+                Button { SourcePicker.present(into: store) } label: {
+                    Label(sources.isEmpty ? "Add Footage…" : "Add Source…", systemImage: "plus")
+                        .font(.caption)
+                        .padding(.horizontal, 8).padding(.vertical, 4)
+                        .background(Capsule().strokeBorder(Theme.stroke))
                 }
-                .buttonStyle(.borderedProminent).tint(Theme.accent).controlSize(.small)
-
-                if scope != .notAdded {
-                    Button(role: .destructive) {
-                        store.removeItems(store.selection, fromProject: projectID)
-                        store.clearSelection()
-                    } label: { Label("Remove", systemImage: "minus.circle") }
-                    .buttonStyle(.bordered).controlSize(.small)
-                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.textSecondary)
+                .help("Add a camera card or folder to this \(noun)")
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 8)
-        .background(Theme.surfaceRaised)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.surface)
         .overlay(alignment: .bottom) { Divider().overlay(Theme.stroke) }
-        .confirmationDialog("Remove all clips from this project?",
-                            isPresented: $confirmClear, titleVisibility: .visible) {
-            Button("Remove All", role: .destructive) {
-                store.clearProjectMembers(projectID)
-                store.clearSelection()
-            }
-            Button("Cancel", role: .cancel) { }
-        } message: {
-            Text("The project's sources and footage stay put — only the project's selection is cleared, so you can pick clips again. No files are deleted.")
-        }
     }
 
-    private func cell(_ item: MediaItem) -> some View {
-        let inProject = item.projectIDs.contains(projectID)
+    private func sourceChip(_ source: Source) -> some View {
+        HStack(spacing: 4) {
+            Circle().fill(source.isAvailable ? Theme.online : Theme.offline).frame(width: 6, height: 6)
+                .accessibilityHidden(true)
+            Text(source.label).font(.caption)
+            Text(source.isAvailable ? "\(source.indexedItemCount)" : "disconnected")
+                .font(.caption2).foregroundStyle(Theme.textTertiary)
+        }
+        .padding(.horizontal, 8).padding(.vertical, 4)
+        .background(Capsule().fill(Theme.surfaceRaised))
+        .foregroundStyle(source.isAvailable ? Theme.textPrimary : Theme.textTertiary)
+        .accessibilityElement(children: .combine)
+        .contextMenu {
+            Button("Rename…") { renameText = source.label; renamingSource = source }
+            Button("Reveal in Finder") { NSWorkspace.shared.reveal([source.url]) }
+            Button("Re-index") { store.reindexSource(source.id) }.disabled(!source.isAvailable)
+            Divider()
+            // Detaches from this project; the folder and its files are untouched.
+            Button("Remove from \(isFilm ? "Film" : "Project")", role: .destructive) {
+                store.detachSource(source.id, fromProject: projectID)
+            }
+        }
+        .help(sourceTooltip(source))
+    }
+
+    private func sourceTooltip(_ source: Source) -> String {
+        var parts = [source.path, "\(source.indexedItemCount) clips"]
+        let others = source.projectIDs.subtracting([projectID]).count
+        if source.isGlobal { parts.append("also in the Library") }
+        if others > 0 { parts.append("also in \(others) other project\(others == 1 ? "" : "s")") }
+        if !source.isAvailable { parts.append("disconnected — plug the drive back in to see these clips") }
+        return parts.joined(separator: " · ")
+    }
+
+    // Picking.
+
+    private func toolbar(_ pool: [MediaItem]) -> some View {
+        let notIn = allPool.count - memberCount
+        let selectedOut = store.selection.filter { id in !(store.item(id)?.projectIDs.contains(projectID) ?? true) }
+        let selectedIn = store.selection.subtracting(selectedOut)
+        return HStack(spacing: 10) {
+            Picker("Show", selection: Binding(get: { effectiveScope }, set: { scope = $0 })) {
+                Text("In \(isFilm ? "Film" : "Project") (\(memberCount))").tag(Scope.included)
+                Text("Not Added (\(max(0, notIn)))").tag(Scope.excluded)
+                Text("All (\(allPool.count))").tag(Scope.all)
+            }
+            .pickerStyle(.segmented).labelsHidden().fixedSize()
+
+            Spacer(minLength: 8)
+
+            if !selectedOut.isEmpty {
+                Button {
+                    store.addToFilm(selectedOut, projectID: projectID)
+                    store.clearSelection()
+                } label: { Label("Add \(selectedOut.count) to \(isFilm ? "Film" : "Project")", systemImage: "plus.circle.fill") }
+                .buttonStyle(.borderedProminent).tint(Theme.accent).controlSize(.small)
+            }
+            if !selectedIn.isEmpty {
+                Button {
+                    store.removeItems(selectedIn, fromProject: projectID)
+                    store.clearSelection()
+                } label: { Label("Remove \(selectedIn.count)", systemImage: "minus.circle") }
+                .buttonStyle(.bordered).controlSize(.small)
+                .help("Take these out of the \(noun). The files stay where they are.")
+            }
+            if store.selection.isEmpty, notIn > 0 {
+                Button {
+                    store.addToFilm(Set(allPool.filter { !$0.projectIDs.contains(projectID) }.map(\.id)),
+                                    projectID: projectID)
+                } label: { Label("Add All \(notIn)", systemImage: "plus.square.on.square") }
+                .buttonStyle(.bordered).controlSize(.small)
+                .help("Bring every clip from these sources into the \(noun)")
+            }
+            if !store.selection.isEmpty {
+                Button("Deselect") { store.clearSelection() }
+                    .buttonStyle(.plain).foregroundStyle(Theme.textSecondary)
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 7)
+        .background(Theme.surfaceRaised)
+        .overlay(alignment: .bottom) { Divider().overlay(Theme.stroke) }
+    }
+
+    private var indexingLine: some View {
+        HStack(spacing: 8) {
+            ProgressView(value: store.indexingProgress).frame(width: 120)
+            Text(store.indexingStatusText.isEmpty ? "Finding clips…" : store.indexingStatusText)
+                .font(.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 5)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.surface)
+    }
+
+    private func cell(_ item: MediaItem, ordered: [MediaItem]) -> some View {
+        let included = item.projectIDs.contains(projectID)
+        let offline = offlineSources.contains(item.sourceID)
         return MediaThumbnailView(item: item, isSelected: store.selection.contains(item.id))
-            .overlay(alignment: .bottomTrailing) {
-                if inProject {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.title3)
-                        .foregroundStyle(Theme.background, Theme.online)
-                        .padding(6)
+            // In "All", clips not in the project recede so the picks read at a glance.
+            .opacity(offline ? 0.35 : (effectiveScope == .all && !included ? 0.5 : 1))
+            .overlay {
+                if offline {
+                    Label("Drive disconnected", systemImage: "externaldrive.badge.xmark")
+                        .font(.caption2).padding(.horizontal, 6).padding(.vertical, 3)
+                        .background(.black.opacity(0.6), in: Capsule())
+                        .foregroundStyle(.white)
                 }
             }
-            .opacity(inProject && scope == .all ? 0.65 : 1)
-            .mediaDragSource(itemID: item.id, orderedIDs: pool.map(\.id), store: store)
+            .mediaDragSource(itemID: item.id, orderedIDs: ordered.map(\.id), store: store)
+            .overlay(alignment: .bottomTrailing) {
+                // One click to include / exclude (sits above the drag surface).
+                Button {
+                    if included { store.removeItems([item.id], fromProject: projectID) }
+                    else { store.addToFilm([item.id], projectID: projectID) }
+                } label: {
+                    Image(systemName: included ? "checkmark.circle.fill" : "plus.circle")
+                        .font(.title3)
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(included ? Theme.background : Color.white,
+                                         included ? Theme.online : Color.black.opacity(0.55))
+                        .padding(6)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .padding(.bottom, 18)
+                .help(included ? "In the \(noun) — click to remove" : "Add to the \(noun)")
+                .accessibilityLabel(included ? "Remove \(item.displayName) from the \(noun)"
+                                             : "Add \(item.displayName) to the \(noun)")
+            }
             .contextMenu {
-                if inProject {
-                    Button("Remove from Project", role: .destructive) {
-                        store.removeItems([item.id], fromProject: projectID)
+                if included {
+                    Button("Remove from \(isFilm ? "Film" : "Project")") {
+                        store.removeItems(store.selection.contains(item.id) ? store.selection : [item.id],
+                                          fromProject: projectID)
                     }
                 } else {
-                    Button("Add to Project") {
-                        store.addItems([item.id], toProject: projectID)
+                    Button("Add to \(isFilm ? "Film" : "Project")") {
+                        store.addToFilm(store.selection.contains(item.id) ? store.selection : [item.id],
+                                        projectID: projectID)
                     }
                 }
                 Divider()
-                MediaContextMenu(item: item)
+                MediaContextMenu(item: item, showsMembership: false)
             }
     }
 
-    private var emptyState: some View {
+    private var firstRun: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "sdcard").font(.system(size: 40)).foregroundStyle(Theme.textTertiary)
+            Text("Bring in the footage you shot").font(.title3.weight(.semibold)).foregroundStyle(Theme.textPrimary)
+            Text("Choose the camera card or the folder you copied it to. The Vault only reads your files — "
+                 + "it never moves, renames or changes them.")
+                .font(.callout).foregroundStyle(Theme.textSecondary)
+                .multilineTextAlignment(.center).frame(maxWidth: 420)
+            Button { SourcePicker.present(into: store) } label: {
+                Label("Add Footage…", systemImage: "plus.rectangle.on.folder").padding(.horizontal, 4)
+            }
+            .buttonStyle(.borderedProminent).tint(Theme.accent).controlSize(.large)
+            Text("Or drop a folder on the sidebar.").font(.caption).foregroundStyle(Theme.textTertiary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var emptyScope: some View {
         VStack(spacing: 10) {
-            Image(systemName: scope == .notAdded ? "checkmark.circle" : "externaldrive")
-                .font(.system(size: 38)).foregroundStyle(Theme.textTertiary)
-            Text(scope == .notAdded
-                 ? "Everything from these sources is already in the project"
-                 : "No media from this project's sources yet")
+            Image(systemName: effectiveScope == .excluded ? "checkmark.circle" : "square.grid.2x2")
+                .font(.system(size: 34)).foregroundStyle(Theme.textTertiary)
+            Text(effectiveScope == .excluded
+                 ? "Every clip from these sources is in the \(noun)"
+                 : "Nothing picked yet")
                 .foregroundStyle(Theme.textSecondary)
-            if store.poolItems(forProject: projectID).isEmpty {
-                Text("Add a source in the project header to bring footage in.")
+            if effectiveScope == .included {
+                Text("Click ⊕ on a clip, or select several and choose Add.")
                     .font(.caption).foregroundStyle(Theme.textTertiary)
+                Button("Show All Clips") { scope = .all }.buttonStyle(.bordered)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+// MARK: - Step 2 (non-film): flagged clips and content
+
+private struct NonFilmLogView: View {
+    @EnvironmentObject private var store: LibraryStore
+    let projectID: UUID
+
+    enum Tab: String, CaseIterable, Identifiable {
+        case flagged = "Flagged", content = "By Content"
+        var id: String { rawValue }
+    }
+    @State private var tab: Tab = .flagged
+    @AppStorage("filmToolsTipDismissed") private var tipDismissed = false
+
+    private var items: [MediaItem] { store.items(inProject: projectID) }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if !tipDismissed { filmTip }
+            HStack {
+                Picker("Show", selection: $tab) {
+                    ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
+                Spacer()
+            }
+            .padding(.horizontal, 14).padding(.vertical, 7)
+            .background(Theme.surfaceRaised)
+            .overlay(alignment: .bottom) { Divider().overlay(Theme.stroke) }
+            switch tab {
+            case .flagged: FlaggedTriageView(projectID: projectID, items: items)
+            case .content: ContentGroupView(items: items)
+            }
+        }
+    }
+
+    /// Films get scenes & takes; say so where a filmmaker would look for it.
+    private var filmTip: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "film").foregroundStyle(Theme.textSecondary)
+            Text("Shooting a film? Film tools read each clip's slate and callout into scenes and takes.")
+                .font(.callout).foregroundStyle(Theme.textSecondary)
+            Spacer(minLength: 8)
+            Button("Turn On Film Tools") { store.setProjectType(projectID, to: .film) }
+                .buttonStyle(.bordered).controlSize(.small)
+            Button { tipDismissed = true } label: { Image(systemName: "xmark") }
+                .buttonStyle(.plain).foregroundStyle(Theme.textTertiary)
+                .accessibilityLabel("Dismiss")
+                .help("Dismiss")
+        }
+        .padding(.horizontal, 14).padding(.vertical, 8)
+        .background(Theme.surface)
+        .overlay(alignment: .bottom) { Divider().overlay(Theme.stroke) }
     }
 }
 
@@ -473,17 +603,44 @@ private struct FlaggedTriageView: View {
     let projectID: UUID
     let items: [MediaItem]
 
+    @State private var state: ReviewState = .unreviewed
+
+    private var flagged: [MediaItem] {
+        items.filter { !$0.qualityFlags.isEmpty && $0.effectiveReviewState == state }
+            .sorted { a, b in
+                let am = a.qualityFlags.contains { $0.isMistake }
+                let bm = b.qualityFlags.contains { $0.isMistake }
+                if am != bm { return am }               // likely mistakes first
+                return a.qualityFlags.count > b.qualityFlags.count
+            }
+    }
+
+    private func count(_ s: ReviewState) -> Int {
+        items.filter { !$0.qualityFlags.isEmpty && $0.effectiveReviewState == s }.count
+    }
+
     var body: some View {
+        let list = flagged
         VStack(spacing: 0) {
-            if !store.selection.isEmpty { triageBar }
-            if items.isEmpty {
-                allClearState
+            HStack(spacing: 10) {
+                Picker("Flagged", selection: $state) {
+                    Text("To Review (\(count(.unreviewed)))").tag(ReviewState.unreviewed)
+                    Text("Kept (\(count(.approved)))").tag(ReviewState.approved)
+                    Text("Discarded (\(count(.discarded)))").tag(ReviewState.discarded)
+                }
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
+                Spacer()
+                if !store.selection.isEmpty { triageActions }
+            }
+            .padding(.horizontal, 14).padding(.vertical, 7)
+            .overlay(alignment: .bottom) { Divider().overlay(Theme.stroke) }
+
+            if list.isEmpty {
+                emptyState
             } else {
-                List(items) { item in
-                    FlaggedRow(item: item, isSelected: store.selection.contains(item.id))
-                        .listRowBackground(Theme.background)
-                        .contentShape(Rectangle())
-                        .onTapGesture { toggle(item) }
+                List(list, selection: $store.selection) { item in
+                    FlaggedRow(item: item, isSelected: store.selection.contains(item.id),
+                               onToggle: { store.handleSelect(item.id, in: list.map(\.id)) })
                         .contextMenu { MediaContextMenu(item: item) }
                 }
                 .listStyle(.inset)
@@ -493,43 +650,47 @@ private struct FlaggedTriageView: View {
         .background(Theme.background)
     }
 
-    private var allClearState: some View {
+    @ViewBuilder
+    private var emptyState: some View {
+        let checked = store.checkedCount(Set(items.map(\.id)))
         VStack(spacing: 10) {
-            Image(systemName: "checkmark.seal").font(.system(size: 40)).foregroundStyle(Theme.online)
-            Text("No flagged clips").foregroundStyle(Theme.textSecondary)
+            if checked == 0 {
+                // "No flags" would be a lie before the footage has been checked.
+                Image(systemName: "clock").font(.system(size: 36)).foregroundStyle(Theme.textTertiary)
+                Text("Not checked yet").foregroundStyle(Theme.textSecondary)
+                Text("Read Footage (top right) looks for blur, shake, dark shots and accidental recordings.")
+                    .font(.caption).foregroundStyle(Theme.textTertiary)
+            } else if state == .unreviewed {
+                Image(systemName: "checkmark.seal").font(.system(size: 36)).foregroundStyle(Theme.online)
+                Text("Nothing left to review").foregroundStyle(Theme.textSecondary)
+                Text("\(checked) of \(items.count) clips checked.").font(.caption).foregroundStyle(Theme.textTertiary)
+            } else {
+                Text(state == .approved ? "No kept clips" : "No discarded clips").foregroundStyle(Theme.textSecondary)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var triageBar: some View {
-        HStack(spacing: 12) {
-            Text("\(store.selection.count) selected")
-                .font(.callout.weight(.medium)).foregroundStyle(Theme.textPrimary)
-            Divider().frame(height: 16).overlay(Theme.stroke)
-            Button {
-                store.setReviewState(.approved, for: store.selection)
-                store.clearSelection()
-            } label: { Label("Approve", systemImage: "checkmark.circle") }
-            Button(role: .destructive) {
-                store.setReviewState(.discarded, for: store.selection)
-                store.clearSelection()
-            } label: { Label("Discard", systemImage: "trash.slash") }
-            Button {
-                store.removeItems(store.selection, fromProject: projectID)
-                store.clearSelection()
-            } label: { Label("Remove from Project", systemImage: "folder.badge.minus") }
-            Spacer()
-            Button { store.clearSelection() } label: { Label("Clear", systemImage: "xmark") }
-                .foregroundStyle(Theme.textSecondary)
+    private var triageActions: some View {
+        HStack(spacing: 10) {
+            Text("\(store.selection.count) selected").font(.callout).foregroundStyle(Theme.textSecondary)
+            if state != .approved {
+                Button { act(.approved) } label: { Label("Keep", systemImage: "checkmark.circle") }
+            }
+            if state != .discarded {
+                Button { act(.discarded) } label: { Label("Discard", systemImage: "trash.slash") }
+                    .help("Hide from the project's hand-off. The file is never deleted.")
+            }
+            if state != .unreviewed {
+                Button { act(.unreviewed) } label: { Label("Back to Review", systemImage: "arrow.uturn.backward") }
+            }
         }
-        .buttonStyle(.plain)
-        .padding(.horizontal, 14).padding(.vertical, 8)
-        .background(Theme.surfaceRaised)
-        .overlay(alignment: .bottom) { Divider().overlay(Theme.stroke) }
+        .buttonStyle(.bordered).controlSize(.small)
     }
 
-    private func toggle(_ item: MediaItem) {
-        store.handleSelect(item.id, in: items.map(\.id))
+    private func act(_ s: ReviewState) {
+        store.setReviewState(s, for: store.selection)
+        store.clearSelection()
     }
 }
 
@@ -537,12 +698,18 @@ private struct FlaggedRow: View {
     @EnvironmentObject private var store: LibraryStore
     let item: MediaItem
     let isSelected: Bool
+    let onToggle: () -> Void
     @State private var thumb: NSImage?
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(isSelected ? Theme.accent : Theme.textTertiary)
+            // One-click multi-select for triage (plain row clicks select one).
+            Button(action: onToggle) {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(isSelected ? Theme.accent : Theme.textTertiary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(isSelected ? "Deselect \(item.displayName)" : "Select \(item.displayName)")
             Group {
                 if let thumb {
                     Image(nsImage: thumb).resizable().scaledToFill()
@@ -551,6 +718,7 @@ private struct FlaggedRow: View {
             .frame(width: 72, height: 48)
             .clipShape(RoundedRectangle(cornerRadius: 4))
             .opacity(item.isDiscarded ? 0.4 : 1)
+            .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
@@ -558,19 +726,13 @@ private struct FlaggedRow: View {
                     if item.hasDisplayName {
                         Text(item.filename).font(.caption).foregroundStyle(Theme.textTertiary).lineLimit(1)
                     }
-                    if item.isDiscarded {
-                        Text("Discarded").font(.caption2)
-                            .padding(.horizontal, 5).padding(.vertical, 1)
-                            .background(Capsule().fill(Theme.offline.opacity(0.3)))
-                            .foregroundStyle(Theme.textSecondary)
-                    }
                 }
                 FlowLayout(spacing: 4) {
                     ForEach(Array(item.qualityFlags).sorted { $0.rawValue < $1.rawValue }, id: \.self) { flag in
                         Label(flag.displayName, systemImage: flag.symbolName)
                             .font(.caption2)
                             .padding(.horizontal, 6).padding(.vertical, 2)
-                            .background(Capsule().fill((flag.isMistake ? Color.red : Theme.accent).opacity(0.22)))
+                            .background(Capsule().fill((flag.isMistake ? Theme.danger : Theme.warning).opacity(0.2)))
                             .foregroundStyle(Theme.textPrimary)
                     }
                 }
@@ -605,7 +767,7 @@ private struct ContentGroupView: View {
             VStack(spacing: 10) {
                 Image(systemName: "tag.slash").font(.system(size: 40)).foregroundStyle(Theme.textTertiary)
                 Text("No content tags yet").foregroundStyle(Theme.textSecondary)
-                Text("Run analysis, or add an API key to enrich tags.")
+                Text("Read Footage sorts clips into talking heads, B-roll, wide shots and more on this Mac. Claude can add richer tags (⋯ menu).")
                     .font(.caption).foregroundStyle(Theme.textTertiary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -642,45 +804,3 @@ private struct ContentGroupView: View {
     }
 }
 
-/// A single ordered project row: thumbnail + in-app name (scene/take when
-/// known, original filename beside it) + key metadata.
-private struct ProjectRow: View {
-    @EnvironmentObject private var store: LibraryStore
-    let item: MediaItem
-    @State private var thumb: NSImage?
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Group {
-                if let thumb { Image(nsImage: thumb).resizable().scaledToFill() }
-                else { ShimmerView() }
-            }
-            .frame(width: 72, height: 48)
-            .clipShape(RoundedRectangle(cornerRadius: 4))
-
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(item.displayName).foregroundStyle(Theme.textPrimary).lineLimit(1)
-                    if item.hasDisplayName {
-                        Text(item.filename).font(.caption).foregroundStyle(Theme.textTertiary).lineLimit(1)
-                    }
-                }
-                HStack(spacing: 8) {
-                    Label(item.kind.displayName, systemImage: item.kind == .video ? "video" : "photo")
-                    if let d = item.formattedDuration { Text(d) }
-                    if !item.qualityFlags.isEmpty {
-                        Label("\(item.qualityFlags.count)", systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(Theme.accent)
-                    }
-                }
-                .font(.caption).foregroundStyle(Theme.textTertiary)
-            }
-            Spacer()
-            Text(item.captureDate?.shortDate ?? "").font(.caption).foregroundStyle(Theme.textTertiary)
-        }
-        .padding(.vertical, 4)
-        .contentShape(Rectangle())
-        .onTapGesture { store.selection = [item.id]; store.detailItemID = item.id }
-        .task(id: item.id) { thumb = await ThumbnailService.shared.thumbnail(for: item) }
-    }
-}

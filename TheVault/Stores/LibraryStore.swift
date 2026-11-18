@@ -34,7 +34,15 @@ final class LibraryStore: ObservableObject {
     /// clips land on an NLE timeline first-picked → last-picked.
     @Published private(set) var selectionOrder: [UUID] = []
     @Published var detailItemID: UUID?
-    @Published var sidebarSelection: SidebarSelection = .allMedia { didSet { refreshFiltered() } }
+    @Published var sidebarSelection: SidebarSelection = .allMedia {
+        didSet {
+            refreshFiltered()
+            // Remember the film you were in, so Home can offer "Continue".
+            if case .project(let pid) = sidebarSelection {
+                UserDefaults.standard.set(pid.uuidString, forKey: "lastProjectID")
+            }
+        }
+    }
     @Published var viewMode: BrowserViewMode = .grid
 
     // MARK: Navigation (projects-first)
@@ -307,13 +315,22 @@ final class LibraryStore: ObservableObject {
                 let owned = Set(sources(ownedBy: id).map(\.id))
                 working = working.filter { owned.contains($0.sourceID) }
             }
-        case .untagged: working = working.filter { $0.tagIDs.isEmpty }
+        case .untagged:
+            let projectOwned = projectOwnedSourceIDs
+            working = working.filter { $0.tagIDs.isEmpty && !projectOwned.contains($0.sourceID) }
         case .tag(let id): working = working.filter { $0.tagIDs.contains(id) }
         }
 
         working = working.filter { filter.matches($0) }
         working.sort { filter.areInOrder($0, $1) }
         return working
+    }
+
+    /// What the Library (All Footage) shows: clips not owned by a project.
+    /// Sidebar counts use this too, so the number matches the grid.
+    var libraryItems: [MediaItem] {
+        let owned = projectOwnedSourceIDs
+        return items.filter { !owned.contains($0.sourceID) }
     }
 
     /// Source IDs hidden from the global browser (project-only sources).
@@ -452,6 +469,7 @@ final class LibraryStore: ObservableObject {
 
     /// Removes a source and all its indexed items (originals are untouched).
     func removeSource(_ id: UUID) {
+        recordLibraryUndo("Remove Source")
         sources.removeAll { $0.id == id }
         let removed = items.filter { $0.sourceID == id }.map(\.id)
         items.removeAll { $0.sourceID == id }
@@ -683,6 +701,7 @@ final class LibraryStore: ObservableObject {
 
     /// The user's decision always wins; `nil` clears it back to the detection.
     func setSlateOverride(_ override: SlateOverride?, for itemIDs: Set<UUID>) {
+        recordUndo(override == nil ? "Clear Manual Setting" : "Set Scene/Take", items: itemIDs)
         for id in itemIDs {
             guard let idx = itemIndex[id] else { continue }
             items[idx].slateOverride = override
@@ -810,6 +829,7 @@ final class LibraryStore: ObservableObject {
         Task.detached(priority: .userInitiated) { [weak self] in
             let summary = Self.performExport(jobs, to: folder) { done, total in
                 Task { @MainActor in
+                    guard self?.throttled("export", Double(done) / Double(total)) == true else { return }
                     self?.exportProgress = Double(done) / Double(total)
                     self?.exportStatusText = "Copying \(done)/\(total)…"
                 }
@@ -820,6 +840,89 @@ final class LibraryStore: ObservableObject {
                 self?.exportResult = summary
             }
         }
+    }
+
+    // MARK: - Progress throttling
+
+    private static var progressStamps: [String: CFAbsoluteTime] = [:]
+
+    /// Every progress tick redraws every view observing the store, and indexing
+    /// reports per file. Cap each kind at ~10 updates a second; the final 100%
+    /// always goes through so bars finish exactly.
+    func throttled(_ key: String, _ fraction: Double) -> Bool {
+        let now = CFAbsoluteTimeGetCurrent()
+        if fraction < 1, let last = Self.progressStamps[key], now - last < 0.1 { return false }
+        Self.progressStamps[key] = now
+        return true
+    }
+
+    // MARK: - Undo (the window's undo manager, set by ContentView)
+
+    /// Library edits register with the window's undo manager so Edit ▸ Undo /
+    /// ⌘Z (and Redo) work everywhere, not just in the Sketch.
+    weak var undoManager: UndoManager?
+
+    /// Snapshot exactly what an edit is about to change. Several edits from one
+    /// action (e.g. the edit sheet's Save) fall in one run-loop turn, so the
+    /// undo manager groups them into a single ⌘Z.
+    func recordUndo(_ name: String, items ids: Set<UUID> = [], projects pids: Set<UUID> = []) {
+        touchProjects(containing: ids)
+        guard let um = undoManager else { return }
+        let savedItems = ids.compactMap { item($0) }
+        let savedProjects = projects.filter { pids.contains($0.id) }
+        guard !savedItems.isEmpty || !savedProjects.isEmpty else { return }
+        registerRestore(name, items: savedItems, projects: savedProjects, on: um)
+    }
+
+    /// Logging a clip counts as working on its projects ("Edited 2 min ago").
+    private func touchProjects(containing ids: Set<UUID>) {
+        guard !ids.isEmpty else { return }
+        let pids = ids.reduce(into: Set<UUID>()) { acc, id in acc.formUnion(item(id)?.projectIDs ?? []) }
+        let now = Date()
+        for i in projects.indices where pids.contains(projects[i].id) { projects[i].updatedAt = now }
+    }
+
+    private func registerRestore(_ name: String, items saved: [MediaItem], projects savedProjects: [Project],
+                                 on um: UndoManager) {
+        um.registerUndo(withTarget: self) { store in
+            // Capture the current state first so the restore can be redone.
+            let nowItems = saved.compactMap { store.item($0.id) }
+            let nowProjects = store.projects.filter { p in savedProjects.contains { $0.id == p.id } }
+            store.registerRestore(name, items: nowItems, projects: nowProjects, on: um)
+            store.restore(items: saved, projects: savedProjects)
+        }
+        um.setActionName(name)
+    }
+
+    /// Snapshot everything (sources, clips, projects, tags) — for edits that
+    /// remove sources or projects wholesale.
+    func recordLibraryUndo(_ name: String) {
+        guard let um = undoManager else { return }
+        registerLibraryRestore(name, sources: sources, items: items, projects: projects, tags: tags, on: um)
+    }
+
+    private func registerLibraryRestore(_ name: String, sources s: [Source], items i: [MediaItem],
+                                        projects p: [Project], tags t: [Tag], on um: UndoManager) {
+        um.registerUndo(withTarget: self) { store in
+            store.registerLibraryRestore(name, sources: store.sources, items: store.items,
+                                         projects: store.projects, tags: store.tags, on: um)
+            store.bulkUpdate {
+                store.sources = s; store.items = i; store.projects = p; store.tags = t
+                store.rebuildIndex()
+            }
+            store.refreshSourceCounts()
+            store.scheduleSave()
+        }
+        um.setActionName(name)
+    }
+
+    private func restore(items saved: [MediaItem], projects savedProjects: [Project]) {
+        bulkUpdate {
+            for it in saved { if let i = itemIndex[it.id] { items[i] = it } }
+            for p in savedProjects { if let i = projects.firstIndex(where: { $0.id == p.id }) { projects[i] = p } }
+        }
+        applySceneRuns()
+        scheduleSave()
     }
 
     // MARK: - Timeline sketch (storage + undo; editing ops in LibraryStore+Sketch)
@@ -851,7 +954,16 @@ final class LibraryStore: ObservableObject {
         scheduleSave()
     }
 
+    /// Edit several clips in one pass (callers record their own undo).
+    func setItems(_ itemIDs: Set<UUID>, _ body: (inout MediaItem) -> Void) {
+        bulkUpdate {
+            for id in itemIDs { if let idx = itemIndex[id] { body(&items[idx]) } }
+        }
+        scheduleSave()
+    }
+
     func setCircled(_ circled: Bool, for itemIDs: Set<UUID>) {
+        recordUndo(circled ? "Circle Take" : "Uncircle Take", items: itemIDs)
         for id in itemIDs {
             guard let idx = itemIndex[id] else { continue }
             items[idx].isCircled = circled ? true : nil
@@ -888,6 +1000,7 @@ final class LibraryStore: ObservableObject {
         Task.detached(priority: .userInitiated) { [weak self] in
             let summary = Self.performExport(jobs, to: folder, extraFiles: [("SketchShotList.csv", csv)]) { done, total in
                 Task { @MainActor in
+                    guard self?.throttled("export", Double(done) / Double(total)) == true else { return }
                     self?.exportProgress = Double(done) / Double(total)
                     self?.exportStatusText = "Copying \(done)/\(total)…"
                 }
@@ -918,6 +1031,7 @@ final class LibraryStore: ObservableObject {
     }
 
     func setShotSize(_ size: String?, for itemIDs: Set<UUID>) {
+        recordUndo("Set Shot Size", items: itemIDs)
         let value = size?.trimmingCharacters(in: .whitespacesAndNewlines)
         for id in itemIDs {
             guard let idx = itemIndex[id] else { continue }
@@ -951,6 +1065,7 @@ final class LibraryStore: ObservableObject {
 
     /// Renames the location and every room-tone clip in the project placed there.
     func renameLocation(_ old: String, to new: String, in projectID: UUID) {
+        recordUndo("Rename Location", items: Set(items(inProject: projectID).map(\.id)), projects: [projectID])
         let trimmed = new.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed != old,
               let idx = projects.firstIndex(where: { $0.id == projectID }),
@@ -976,6 +1091,7 @@ final class LibraryStore: ObservableObject {
     /// File clips under a project location (nil clears it). A new name is
     /// added to the project's list; room tone moves with its clip.
     func setFilmLocation(_ location: String?, for itemIDs: Set<UUID>, in projectID: UUID) {
+        recordUndo("Set Location", items: itemIDs, projects: [projectID])
         var name: String?
         if let location, !location.trimmingCharacters(in: .whitespaces).isEmpty {
             guard let added = addLocation(location, to: projectID) else { return }
@@ -1003,6 +1119,7 @@ final class LibraryStore: ObservableObject {
     // MARK: - Review state (non-destructive; never deletes files)
 
     func setReviewState(_ state: ReviewState, for itemIDs: Set<UUID>) {
+        recordUndo(state == .discarded ? "Discard" : state == .approved ? "Approve" : "Mark Unreviewed", items: itemIDs)
         for id in itemIDs where itemIndex[id] != nil {
             items[itemIndex[id]!].reviewState = state
         }
@@ -1010,6 +1127,7 @@ final class LibraryStore: ObservableObject {
     }
 
     func setContentTag(_ tag: ContentTag, on itemID: UUID, present: Bool) {
+        recordUndo(present ? "Add Content Tag" : "Remove Content Tag", items: [itemID])
         guard let idx = itemIndex[itemID] else { return }
         var added = items[idx].userContentTags ?? []
         var suppressed = items[idx].suppressedContentTags ?? []
@@ -1038,6 +1156,7 @@ final class LibraryStore: ObservableObject {
 
     /// Apply a tag to every item in `itemIDs` (batch tagging).
     func applyTag(_ tagID: UUID, to itemIDs: Set<UUID>) {
+        recordUndo("Apply Tag", items: itemIDs)
         for id in itemIDs {
             if let idx = itemIndex[id] { items[idx].tagIDs.insert(tagID) }
         }
@@ -1045,6 +1164,7 @@ final class LibraryStore: ObservableObject {
     }
 
     func removeTag(_ tagID: UUID, from itemIDs: Set<UUID>) {
+        recordUndo("Remove Tag", items: itemIDs)
         for id in itemIDs {
             if let idx = itemIndex[id] { items[idx].tagIDs.remove(tagID) }
         }
@@ -1052,6 +1172,7 @@ final class LibraryStore: ObservableObject {
     }
 
     func toggleTag(_ tagID: UUID, on itemID: UUID) {
+        recordUndo("Toggle Tag", items: [itemID])
         guard let idx = itemIndex[itemID] else { return }
         if items[idx].tagIDs.contains(tagID) { items[idx].tagIDs.remove(tagID) }
         else { items[idx].tagIDs.insert(tagID) }
@@ -1068,7 +1189,85 @@ final class LibraryStore: ObservableObject {
         return project
     }
 
+    /// Film / Vlog / … can change at any time; Film turns on Scenes & Takes.
+    func setProjectType(_ id: UUID, to type: ProjectType) {
+        guard let idx = projects.firstIndex(where: { $0.id == id }), projects[idx].type != type else { return }
+        recordUndo("Change Project Type", projects: [id])
+        projects[idx].type = type
+        projects[idx].updatedAt = Date()
+        scheduleSave()
+    }
+
+    /// The project last opened (for Home's "Continue").
+    var lastProject: Project? {
+        guard let raw = UserDefaults.standard.string(forKey: "lastProjectID"),
+              let id = UUID(uuidString: raw) else { return projects.max { $0.updatedAt < $1.updatedAt } }
+        return project(id) ?? projects.max { $0.updatedAt < $1.updatedAt }
+    }
+
+    /// The project step to reopen on (raw value of ProjectView.Step).
+    func lastStep(for projectID: UUID) -> String? {
+        UserDefaults.standard.string(forKey: "projectStep.\(projectID.uuidString)")
+    }
+
+    func setLastStep(_ step: String, for projectID: UUID) {
+        UserDefaults.standard.set(step, forKey: "projectStep.\(projectID.uuidString)")
+    }
+
+    /// The project on screen, if any.
+    var currentProjectID: UUID? {
+        if route == .browser, case .project(let pid) = sidebarSelection { return pid }
+        return nil
+    }
+
+    /// Add folders where the user is: into the open project, else the library.
+    /// (⌘O and every Add Source button go through here.)
+    func addSourcesInContext(_ urls: [URL]) {
+        for url in urls {
+            if let pid = currentProjectID { addProjectSource(pid, url: url) }
+            else { addSource(url: url) }
+        }
+    }
+
+    // MARK: Reading footage (one action: quality check + slates for films)
+
+    /// Clips in `ids` that still need reading — each clip counted once, whether
+    /// it needs the quality check, its slate read, or both.
+    func unreadItems(_ ids: Set<UUID>, film: Bool) -> [MediaItem] {
+        let available = availableSourceIDs
+        return ids.compactMap { item($0) }.filter {
+            // Never-read slates only: clips read by an older version of the slate
+            // reader are offered as "Update Slate Readings" in the Log instead.
+            available.contains($0.sourceID) && ($0.needsAnalysis || (film && $0.kind == .video && $0.slate == nil && $0.slateOverride == nil))
+        }
+    }
+
+    /// The single "Read Footage" action: on-device quality check, plus slates
+    /// in a film. Free; nothing leaves the Mac.
+    func readFootage(_ ids: Set<UUID>, film: Bool) {
+        analyze(ids, force: false)
+        // Only the clips never read — the button's count is exactly what runs.
+        if film { detectSlates(Set(ids.compactMap { item($0) }.filter { $0.slate == nil && $0.slateOverride == nil }.map(\.id))) }
+    }
+
+    var isReadingFootage: Bool { isAnalyzing || isDetectingSlates }
+
+    /// Clips that have had the quality check (so "no flags" means checked, not unknown).
+    func checkedCount(_ ids: Set<UUID>) -> Int {
+        ids.compactMap { item($0) }.filter { !$0.needsAnalysis }.count
+    }
+
+    /// Bring clips into a film and read them right away (on-device, free).
+    func addToFilm(_ ids: Set<UUID>, projectID: UUID) {
+        addItems(ids, toProject: projectID)
+        if project(projectID)?.type == .film { readFootage(ids, film: true) }
+        else { analyze(ids, force: false) }
+    }
+
     func deleteProject(_ id: UUID) {
+        // Deleting can remove the project's own source folders and every clip's
+        // logging with them — snapshot the whole library so ⌘Z brings it all back.
+        recordLibraryUndo("Delete Project")
         bulkUpdate {
             // Detach this project from its sources. A source is only removed if
             // nothing else uses it — a folder shared with the browser or another
@@ -1089,6 +1288,7 @@ final class LibraryStore: ObservableObject {
     }
 
     func renameProject(_ id: UUID, to name: String) {
+        recordUndo("Rename Project", projects: [id])
         guard let idx = projects.firstIndex(where: { $0.id == id }) else { return }
         projects[idx].name = name
         projects[idx].updatedAt = Date()
@@ -1097,6 +1297,7 @@ final class LibraryStore: ObservableObject {
 
     /// Add items to a project (and back-reference on each item).
     func addItems(_ itemIDs: Set<UUID>, toProject projectID: UUID) {
+        recordUndo("Add to Project", items: itemIDs, projects: [projectID])
         guard let pIdx = projects.firstIndex(where: { $0.id == projectID }) else { return }
         for id in itemIDs {
             projects[pIdx].add(id)
@@ -1108,6 +1309,7 @@ final class LibraryStore: ObservableObject {
     /// Remove every clip from a project, leaving its sources (and the pool)
     /// intact so the user can curate from scratch. Files are untouched.
     func clearProjectMembers(_ projectID: UUID) {
+        recordUndo("Clear Project Selection", items: Set(project(projectID)?.orderedItemIDs ?? []), projects: [projectID])
         guard let pIdx = projects.firstIndex(where: { $0.id == projectID }) else { return }
         let ids = projects[pIdx].orderedItemIDs
         projects[pIdx].orderedItemIDs.removeAll()
@@ -1119,6 +1321,7 @@ final class LibraryStore: ObservableObject {
     }
 
     func removeItems(_ itemIDs: Set<UUID>, fromProject projectID: UUID) {
+        recordUndo("Remove from Project", items: itemIDs, projects: [projectID])
         guard let pIdx = projects.firstIndex(where: { $0.id == projectID }) else { return }
         for id in itemIDs {
             projects[pIdx].remove(id)
@@ -1129,6 +1332,7 @@ final class LibraryStore: ObservableObject {
 
     /// Persist a new ordering for a project's members (drag to reorder).
     func reorderProject(_ projectID: UUID, to orderedIDs: [UUID]) {
+        recordUndo("Reorder", projects: [projectID])
         guard let pIdx = projects.firstIndex(where: { $0.id == projectID }) else { return }
         projects[pIdx].orderedItemIDs = orderedIDs
         projects[pIdx].updatedAt = Date()
@@ -1241,6 +1445,7 @@ extension LibraryStore: IngestionServiceDelegate {
     nonisolated func ingestion(_ service: IngestionService,
                                didProgress fraction: Double, status: String) {
         Task { @MainActor in
+            guard self.throttled("index", fraction) else { return }
             self.indexingProgress = fraction
             self.indexingStatusText = status
         }
@@ -1287,6 +1492,7 @@ extension LibraryStore: AnalysisServiceDelegate {
     nonisolated func analysis(_ service: AnalysisService,
                               didProgress fraction: Double, status: String) {
         Task { @MainActor in
+            guard self.throttled("analysis", fraction) else { return }
             self.analysisProgress = fraction
             self.analysisStatusText = status
         }
@@ -1324,6 +1530,7 @@ extension LibraryStore: AIEnrichmentDelegate {
     nonisolated func enrichment(_ service: AIEnrichmentService,
                                 didProgress fraction: Double, status: String) {
         Task { @MainActor in
+            guard self.throttled("enhance", fraction) else { return }
             self.enhancementProgress = fraction
             self.enhancementStatusText = status
         }
@@ -1563,6 +1770,7 @@ extension LibraryStore: SlateServiceDelegate {
 
     nonisolated func slates(_ service: SlateService, didProgress fraction: Double, status: String) {
         Task { @MainActor in
+            guard self.throttled("slates", fraction) else { return }
             self.slateProgress = fraction
             self.slateStatusText = status
         }
