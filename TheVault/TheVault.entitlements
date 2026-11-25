@@ -3,29 +3,43 @@
 <plist version="1.0">
 <dict>
     <!--
-      The Vault ships UN-sandboxed by default so it can read footage on any
-      mounted volume (internal disk, SD card, SSD, external drive) without
-      per-folder bookmark friction — the realistic posture for a pro media
-      tool distributed outside the Mac App Store.
+      The Vault runs in the App Sandbox. Media and documents from other people
+      (cards, drives, scripts, shot lists) are parsed by ImageIO, AVFoundation,
+      Vision and PDFKit inside this process, so a parser bug is contained to
+      what the sandbox allows rather than the user's whole account.
 
-      To sandbox for the Mac App Store instead, flip app-sandbox to <true/>
-      and keep the user-selected + bookmark entitlements below; the code
-      already captures security-scoped bookmarks for each source.
+      It can read only folders and files the user picked (open/save panel or a
+      drag). Each source folder's security-scoped bookmark lets later launches
+      read it again (SourceAccess.swift).
     -->
     <key>com.apple.security.app-sandbox</key>
-    <false/>
+    <true/>
 
-    <!-- Read-write (not read-only) so "Export Renamed Copies…" can write into
-         the folder the user picks if the app is ever sandboxed. Originals
-         are still only ever read. -->
+    <!-- Read source folders; write exports, hand-off XML and renamed copies to
+         folders the user chose. Originals are never written (see README). -->
     <key>com.apple.security.files.user-selected.read-write</key>
     <true/>
 
+    <!-- Re-open source folders on later launches. -->
     <key>com.apple.security.files.bookmarks.app-scope</key>
     <true/>
 
-    <!-- Reverse geocoding via CLGeocoder uses the network when available. -->
+    <!-- Anthropic API (Claude features) and Apple's reverse geocoder. -->
     <key>com.apple.security.network.client</key>
     <true/>
+
+    <!--
+      One-time migration only (SandboxMigration.swift): read-only access to
+      where the library, thumbnails and settings lived before the sandbox, so
+      they can be copied into the container. Nothing else outside the
+      container is reachable without the user picking it. Drop this once
+      everyone has launched a sandboxed build.
+    -->
+    <key>com.apple.security.temporary-exception.files.home-relative-path.read-only</key>
+    <array>
+        <string>/Library/Application Support/The Vault/</string>
+        <string>/Library/Caches/The Vault/</string>
+        <string>/Library/Preferences/com.thevault.TheVault.plist</string>
+    </array>
 </dict>
 </plist>

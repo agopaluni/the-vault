@@ -102,15 +102,29 @@ struct SidebarView: View {
         if !offline.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(offline) { source in
-                    HStack(alignment: .firstTextBaseline, spacing: 7) {
-                        Circle().fill(Theme.offline).frame(width: 7, height: 7).accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(source.label).lineLimit(1).truncationMode(.middle)
-                            Text("Disconnected").font(.caption2)
+                    if source.needsAccess {
+                        Button { SourcePicker.relocate(source, into: store) } label: {
+                            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                                Circle().fill(Theme.warning).frame(width: 7, height: 7).accessibilityHidden(true)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(source.label).lineLimit(1).truncationMode(.middle)
+                                    Text("Needs access — Locate…").font(.caption2)
+                                }
+                            }
                         }
+                        .buttonStyle(.plain)
+                        .help("Pick this folder again so macOS lets The Vault read it")
+                    } else {
+                        HStack(alignment: .firstTextBaseline, spacing: 7) {
+                            Circle().fill(Theme.offline).frame(width: 7, height: 7).accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(source.label).lineLimit(1).truncationMode(.middle)
+                                Text("Disconnected").font(.caption2)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                        .help("Plug the drive back in to play or read these clips")
                     }
-                    .accessibilityElement(children: .combine)
-                    .help("Plug the drive back in to play or read these clips")
                 }
             }
             .font(.caption)

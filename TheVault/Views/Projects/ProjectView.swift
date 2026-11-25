@@ -276,9 +276,16 @@ private struct FootageStepView: View {
         VStack(spacing: 0) {
             if !allPool.isEmpty { contextBar }
             ForEach(sources.filter { !$0.isAvailable }) { source in
-                NoticeLine(text: "\(source.label) is disconnected. You're seeing saved frames; plug it in to play or read these clips.",
-                           dot: Theme.offline) {
-                    Button("Reveal…") { NSWorkspace.shared.reveal([source.url]) }.buttonStyle(.quiet)
+                if source.needsAccess {
+                    NoticeLine(text: "macOS needs you to pick “\(source.label)” again before The Vault can read it. You're seeing saved frames.",
+                               dot: Theme.warning) {
+                        Button("Locate…") { SourcePicker.relocate(source, into: store) }.buttonStyle(.quiet)
+                    }
+                } else {
+                    NoticeLine(text: "\(source.label) is disconnected. You're seeing saved frames; plug it in to play or read these clips.",
+                               dot: Theme.offline) {
+                        Button("Reveal…") { NSWorkspace.shared.reveal([source.url]) }.buttonStyle(.quiet)
+                    }
                 }
             }
             if store.isIndexing { indexingLine }
@@ -374,6 +381,9 @@ private struct FootageStepView: View {
             Button("Rename…") { renameText = source.label; renamingSource = source }
             Button("Reveal in Finder") { NSWorkspace.shared.reveal([source.url]) }
             Button("Re-index") { store.reindexSource(source.id) }.disabled(!source.isAvailable)
+            if source.needsAccess {
+                Button("Locate Folder…") { SourcePicker.relocate(source, into: store) }
+            }
             Divider()
             // Detaches from this project; the folder and its files are untouched.
             Button("Remove from \(Noun)", role: .destructive) {
@@ -397,7 +407,8 @@ private struct FootageStepView: View {
         let others = source.projectIDs.subtracting([projectID]).count
         if source.isGlobal { parts.append("also in the Library") }
         if others > 0 { parts.append("also in \(others) other project\(others == 1 ? "" : "s")") }
-        if !source.isAvailable { parts.append("disconnected") }
+        if source.needsAccess { parts.append("needs access — choose Locate Folder…") }
+        else if !source.isAvailable { parts.append("disconnected") }
         return parts.joined(separator: " · ")
     }
 

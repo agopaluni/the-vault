@@ -15,6 +15,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.appearance = NSAppearance(named: .darkAqua)
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        // Balance every security-scoped start with a stop.
+        SourceAccess.shared.closeAll()
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         true
     }

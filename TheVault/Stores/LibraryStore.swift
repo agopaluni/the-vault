@@ -21,7 +21,12 @@ import Speech
 final class LibraryStore: ObservableObject {
 
     // MARK: Index
-    @Published private(set) var sources: [Source] = [] { didSet { refreshFiltered() } }
+    @Published private(set) var sources: [Source] = [] {
+        didSet {
+            SourceAccess.shared.sync(sources)
+            refreshFiltered()
+        }
+    }
     @Published private(set) var items: [MediaItem] = [] { didSet { refreshFiltered() } }
     @Published private(set) var projects: [Project] = []
     @Published private(set) var tags: [Tag] = []
@@ -129,6 +134,16 @@ final class LibraryStore: ObservableObject {
         self.analysisService.delegate = self
         self.enrichmentService.delegate = self
         self.slateService.delegate = self
+
+        // Sandbox: keep bookmarks fresh and follow folders that moved.
+        SourceAccess.shared.onBookmarkRefreshed = { [weak self] id, data in
+            guard let self, let idx = self.sources.firstIndex(where: { $0.id == id }) else { return }
+            self.sources[idx].bookmarkData = data
+            self.scheduleSave()
+        }
+        SourceAccess.shared.onResolvedElsewhere = { [weak self] id, url in
+            self?.relink(id, to: url, bookmark: nil)
+        }
 
         // Debounce persistence so rapid edits coalesce into one write.
         saveCancellable = saveSubject
@@ -265,6 +280,9 @@ final class LibraryStore: ObservableObject {
     private func scheduleSave() { saveSubject.send(()) }
 
     private func persist() {
+        // The old library couldn't be copied into the sandbox: don't save an
+        // empty one over the retry (SandboxMigration runs again next launch).
+        guard SandboxMigration.problem == nil else { return }
         let snapshot = VaultSnapshot(sources: sources, items: items,
                                      projects: projects, tags: tags)
         DispatchQueue.global(qos: .utility).async { [store] in
@@ -403,6 +421,10 @@ final class LibraryStore: ObservableObject {
                 sourceMessage = "“\(sources[idx].label)” is already added."
                 return nil
             }
+            // Picked again, so it can be read now: heal a source that lost access.
+            if sources[idx].needsAccess || !sources[idx].isAvailable {
+                relink(sources[idx].id, to: url, bookmark: SourceAccess.makeBookmark(for: url))
+            }
             // Reuse the existing index — attach, don't re-scan.
             if let projectID { sources[idx].projectIDs.insert(projectID) }
             else { sources[idx].isGlobal = true }
@@ -415,10 +437,9 @@ final class LibraryStore: ObservableObject {
             return reused
         }
 
-        // Capture a security-scoped bookmark for persistent access.
-        let bookmark = try? url.bookmarkData(options: .withSecurityScope,
-                                             includingResourceValuesForKeys: nil,
-                                             relativeTo: nil)
+        // Capture a security-scoped bookmark so later launches can read it
+        // (the open panel / drop only grants access for this launch).
+        let bookmark = SourceAccess.makeBookmark(for: url)
         let mediaType = Source.guessMediaType(for: url)
         let resolvedLabel = label ?? defaultLabel(for: url, mediaType: mediaType)
         let source = Source(label: resolvedLabel,
@@ -428,6 +449,7 @@ final class LibraryStore: ObservableObject {
                             volumeName: Source.volumeName(for: url),
                             projectIDs: projectID.map { [$0] } ?? [],
                             isGlobal: projectID == nil)
+        SourceAccess.shared.adopt(source.id, url: url, bookmark: bookmark)
         sources.append(source)
         scheduleSave()
         index(source: source)
@@ -466,7 +488,7 @@ final class LibraryStore: ObservableObject {
     /// Removes a source and all its indexed items (originals are untouched).
     func removeSource(_ id: UUID) {
         recordLibraryUndo("Remove Source")
-        sources.removeAll { $0.id == id }
+        sources.removeAll { $0.id == id }      // didSet closes its security scope
         let removed = items.filter { $0.sourceID == id }.map(\.id)
         items.removeAll { $0.sourceID == id }
         // Clean references from projects.
@@ -490,20 +512,64 @@ final class LibraryStore: ObservableObject {
     /// Disconnected sources stay in place (greyed out); their indexed items and
     /// cached thumbnails remain visible. When a source reconnects it is
     /// re-scanned for new files — no re-adding required.
+    ///
+    /// Under the App Sandbox this is also where each source's security scope
+    /// is opened (or re-opened after a card is re-inserted). A folder that's
+    /// there but can't be opened is marked `needsAccess`, so the user is asked
+    /// to locate it instead of the library silently emptying.
     func refreshSourceAvailability() {
-        let fm = FileManager.default
         var reconnected: [Source] = []
-        for i in sources.indices {
-            var isDir: ObjCBool = false
-            let exists = fm.fileExists(atPath: sources[i].path, isDirectory: &isDir)
-            let nowAvailable = exists && isDir.boolValue
-            if nowAvailable && !sources[i].isAvailable {
-                reconnected.append(sources[i])   // offline → online
+        var updated = sources
+        for i in updated.indices {
+            let state = SourceAccess.shared.refresh(updated[i].id)
+            let nowAvailable = state == .granted
+            if nowAvailable && !updated[i].isAvailable {
+                reconnected.append(updated[i])   // offline → online
             }
-            sources[i].isAvailable = nowAvailable
+            updated[i].isAvailable = nowAvailable
+            updated[i].needsAccess = state == .needsPermission
+        }
+        if updated.map(\.isAvailable) != sources.map(\.isAvailable)
+            || updated.map(\.needsAccess) != sources.map(\.needsAccess) {
+            sources = updated
         }
         // Pick up any new files added while disconnected (existing items kept).
         for source in reconnected { index(source: source) }
+    }
+
+    /// Sources whose folder is present but which macOS won't let the app read
+    /// until the user picks it again (e.g. the first sandboxed launch).
+    var sourcesNeedingAccess: [Source] { sources.filter(\.needsAccess) }
+
+    /// Point a source at a folder the user picked (or that its bookmark now
+    /// resolves to). If the folder moved, every clip's path moves with it, so
+    /// tags, slates and project membership survive. Re-scans for new files.
+    func relink(_ id: UUID, to url: URL, bookmark: Data?) {
+        guard let idx = sources.firstIndex(where: { $0.id == id }) else { return }
+        let oldRoot = sources[idx].canonicalPath
+        let newRoot = url.standardizedFileURL.path
+        var source = sources[idx]
+        if let bookmark {
+            source.bookmarkData = bookmark
+            SourceAccess.shared.adopt(id, url: url, bookmark: bookmark)
+        }
+        if oldRoot != newRoot {
+            source.path = url.path
+            source.volumeName = Source.volumeName(for: url) ?? source.volumeName
+            var moved = items
+            for i in moved.indices where moved[i].sourceID == id {
+                let p = moved[i].url.standardizedFileURL.path
+                if p == oldRoot || p.hasPrefix(oldRoot + "/") {
+                    moved[i].path = newRoot + p.dropFirst(oldRoot.count)
+                }
+            }
+            items = moved
+        }
+        source.needsAccess = false
+        source.isAvailable = false            // refresh below flips it on and re-scans
+        sources[idx] = source
+        scheduleSave()
+        refreshSourceAvailability()
     }
 
     // MARK: - Ingestion
@@ -805,7 +871,7 @@ final class LibraryStore: ObservableObject {
     /// and nothing in `folder` is ever overwritten.
     func exportRenamedCopies(_ projectID: UUID, to folder: URL) {
         guard !isExporting else { return }
-        let ordered = items(inProject: projectID).filter { FileManager.default.fileExists(atPath: $0.path) }
+        let ordered = items(inProject: projectID).filter { $0.isReadable }
         guard !ordered.isEmpty else {
             exportResult = "Nothing to export — the project's files aren't reachable (is the drive connected?)."
             return
@@ -976,7 +1042,7 @@ final class LibraryStore: ObservableObject {
         var seen = Set<UUID>()
         let unique = sketch(for: projectID).clipOrder.filter { seen.insert($0).inserted }
             .compactMap { item($0) }
-            .filter { FileManager.default.fileExists(atPath: $0.path) }
+            .filter { $0.isReadable }
         guard !unique.isEmpty else {
             exportResult = "Nothing to copy — the sketch is empty or its files aren't reachable."
             return
@@ -1392,9 +1458,9 @@ final class LibraryStore: ObservableObject {
     func dragURLs(startingFrom id: UUID) -> [URL] {
         let urls: [URL]
         if selection.contains(id), !selectionOrder.isEmpty {
-            urls = selectionOrder.compactMap { item($0)?.url }
+            urls = fileURLs(for: selectionOrder)
         } else {
-            urls = item(id).map { [$0.url] } ?? []
+            urls = fileURLs(for: [id])
         }
         // The same file can be indexed under two sources (e.g. a folder added
         // both to the browser and to a project) — don't hand the same path over
@@ -1431,7 +1497,16 @@ final class LibraryStore: ObservableObject {
     }
 
     /// URLs for the currently selected items (used by clipboard / Finder / drag).
-    var selectedURLs: [URL] { selectedItems.map(\.url) }
+    var selectedURLs: [URL] { fileURLs(for: selectedItems.map(\.id)) }
+
+    /// The original files for these clips, in order, with their sources open
+    /// for reading — a sandboxed app can only hand another app (an NLE, Finder)
+    /// a file it can read itself, so this is the way out for drags and copies.
+    func fileURLs(for ids: [UUID]) -> [URL] {
+        let clips = ids.compactMap { item($0) }
+        SourceAccess.shared.ensureAccess(toAll: clips.map(\.sourceID))
+        return clips.map(\.url)
+    }
 }
 
 // MARK: - IngestionServiceDelegate

@@ -45,7 +45,7 @@ actor ThumbnailService {
             return image
         }
 
-        guard fileManager.fileExists(atPath: item.path) else { return nil }
+        guard item.isReadable else { return nil }
 
         let image: NSImage?
         switch item.kind {

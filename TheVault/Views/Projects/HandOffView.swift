@@ -229,7 +229,7 @@ struct HandOffView: View {
     /// Unique files in first-appearance order (an editor can't take one file twice).
     private func sketchURLs(_ sketch: TimelineSketch) -> [URL] {
         var seen = Set<UUID>()
-        return sketch.clipOrder.filter { seen.insert($0).inserted }.compactMap { store.item($0)?.url }
+        return store.fileURLs(for: sketch.clipOrder.filter { seen.insert($0).inserted })
     }
 
     @ViewBuilder

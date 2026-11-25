@@ -40,23 +40,10 @@ final class IngestionService {
     private func walkAndIndex(source: Source, existingPaths: Set<String>) {
         let fm = FileManager.default
 
-        // Prefer direct access (this app is not sandboxed). Fall back to a
-        // security-scoped bookmark only if the direct path can't be listed.
-        var root = source.url
-        var scopedURL: URL?
-        let directlyReadable = (try? fm.contentsOfDirectory(atPath: root.path)) != nil
-        if !directlyReadable, let bookmark = source.bookmarkData {
-            var stale = false
-            if let resolved = try? URL(resolvingBookmarkData: bookmark,
-                                       options: .withSecurityScope,
-                                       relativeTo: nil,
-                                       bookmarkDataIsStale: &stale) {
-                _ = resolved.startAccessingSecurityScopedResource()
-                scopedURL = resolved
-                root = resolved
-            }
-        }
-        defer { scopedURL?.stopAccessingSecurityScopedResource() }
+        // Sandbox: the source's security scope must be open to list it.
+        // SourceAccess keeps it open for as long as the source is in the library.
+        let root = source.url
+        SourceAccess.shared.ensureAccess(to: source.id)
 
         // First pass: collect candidate file URLs. An error handler catches
         // permission failures so we can tell "no media" from "no access".
@@ -88,7 +75,9 @@ final class IngestionService {
             if enumerator == nil || accessError != nil || (listing.isEmpty && totalFiles == 0) {
                 NSLog("The Vault: cannot read \(root.path) — \(accessError?.localizedDescription ?? "no entries")")
                 delegate?.ingestion(self, didReport:
-                    "Couldn't read “\(source.label)”. If the footage is on an external drive or a protected folder (Desktop, Documents, Downloads), grant The Vault access in System Settings ▸ Privacy & Security ▸ Files and Folders (or Full Disk Access), then re-index.")
+                    SourceAccess.isSandboxed
+                    ? "Couldn't read “\(source.label)”. Choose Add Source… and pick the folder again so macOS lets The Vault read it."
+                    : "Couldn't read “\(source.label)”. If the footage is on an external drive or a protected folder (Desktop, Documents, Downloads), grant The Vault access in System Settings ▸ Privacy & Security ▸ Files and Folders, then re-index.")
             } else if skippedExisting > 0 {
                 delegate?.ingestion(self, didProgress: 1.0,
                                     status: "\(source.label): already indexed")

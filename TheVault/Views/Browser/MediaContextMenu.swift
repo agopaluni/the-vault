@@ -60,7 +60,7 @@ struct MediaContextMenu: View {
             NSWorkspace.shared.reveal(targetIDs.compactMap { store.item($0)?.url })
         }
         Button("Copy File Paths") {
-            NSPasteboard.general.writeFileURLs(targetIDs.compactMap { store.item($0)?.url })
+            NSPasteboard.general.writeFileURLs(store.fileURLs(for: Array(targetIDs)))
         }
     }
 }

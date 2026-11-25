@@ -103,7 +103,7 @@ final class AIEnrichmentService {
 enum Keyframes {
     /// Up to `max` downsampled JPEG keyframes for a clip, sized for a vision API.
     static func jpeg(for item: MediaItem, max count: Int = 3, maxPixel: CGFloat = 512) -> [Data] {
-        guard FileManager.default.fileExists(atPath: item.path) else { return [] }
+        guard item.isReadable else { return [] }
         let images: [CGImage]
         switch item.kind {
         case .photo:

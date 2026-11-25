@@ -243,6 +243,7 @@ enum ClaudeStructurer {
 
     /// One small JPEG from the middle of a take.
     static func frame(for item: MediaItem) -> Data? {
+        guard item.isReadable else { return nil }
         let asset = AVURLAsset(url: item.url)
         let gen = AVAssetImageGenerator(asset: asset)
         gen.appliesPreferredTrackTransform = true

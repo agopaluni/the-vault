@@ -71,6 +71,10 @@ struct Source: Identifiable, Codable, Hashable {
     /// Set at runtime by VolumeMonitor — not persisted.
     var isAvailable: Bool = true
 
+    /// Set at runtime: the folder is there but the sandbox won't let the app
+    /// read it until the user picks it again (see SourceAccess). Not persisted.
+    var needsAccess: Bool = false
+
     var indexedItemCount: Int = 0
 
     var url: URL { URL(fileURLWithPath: path) }

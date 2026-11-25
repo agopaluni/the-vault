@@ -21,7 +21,7 @@ enum FootageReader {
 
     /// Read one take. `names` (the script's characters) help recognition.
     static func read(_ item: MediaItem, names: [String]) -> FootageReading? {
-        guard item.kind == .video, FileManager.default.fileExists(atPath: item.path) else { return nil }
+        guard item.kind == .video, item.isReadable else { return nil }
         let asset = AVURLAsset(url: item.url)
         let duration = item.duration ?? asset.duration.seconds
         guard duration.isFinite, duration > 0 else { return nil }

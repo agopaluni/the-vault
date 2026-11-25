@@ -82,7 +82,7 @@ extension LibraryStore {
             var seen = Set<UUID>()
             list += extra.filter { seen.insert($0.id).inserted }
         }
-        let reachable = list.filter { FileManager.default.fileExists(atPath: $0.path) }
+        let reachable = list.filter { $0.isReadable }
         guard !reachable.isEmpty else {
             exportResult = list.isEmpty
                 ? "Nothing to hand off — no clips match (circle some takes, or include everything except NG)."

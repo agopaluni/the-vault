@@ -56,7 +56,7 @@ enum SlateDetector {
     /// Detect the scene/take for a video clip. Returns nil for photos or when
     /// the file can't be read (e.g. drive unmounted).
     static func detect(_ item: MediaItem) -> SlateInfo? {
-        guard item.kind == .video, FileManager.default.fileExists(atPath: item.path) else { return nil }
+        guard item.kind == .video, item.isReadable else { return nil }
         let asset = AVURLAsset(url: item.url)
         let duration = item.duration ?? CMTimeGetSeconds(asset.duration)
         guard duration.isFinite, duration > 0 else { return nil }
