@@ -13,11 +13,29 @@ import UniformTypeIdentifiers
 /// Switches between the projects-first Home screen and the library browser.
 struct RootView: View {
     @EnvironmentObject private var store: LibraryStore
+    /// Sources the user said "Later" to; a newly blocked one asks again.
+    @State private var deferredAccess: Set<UUID> = []
+    @State private var migrationAcknowledged = false
 
     var body: some View {
-        switch store.route {
-        case .home: HomeView()
-        case .browser: ContentView()
+        Group {
+            switch store.route {
+            case .home: HomeView()
+            case .browser: ContentView()
+            }
+        }
+        .sheet(isPresented: Binding(
+            get: { !Set(store.sourcesNeedingAccess.map(\.id)).isSubset(of: deferredAccess) },
+            set: { if !$0 { deferredAccess.formUnion(store.sourcesNeedingAccess.map(\.id)) } })) {
+            SourceAccessSheet {
+                deferredAccess.formUnion(store.sourcesNeedingAccess.map(\.id))
+            }
+            .environmentObject(store)
+        }
+        .alert("Couldn’t open your library", isPresented: .constant(SandboxMigration.problem != nil && !migrationAcknowledged)) {
+            Button("OK") { migrationAcknowledged = true }
+        } message: {
+            Text(SandboxMigration.problem ?? "")
         }
     }
 }
@@ -94,6 +112,12 @@ private struct LibraryPage: View {
         VStack(spacing: 0) {
             Color.clear.frame(height: Theme.headerHeight)
             FilterBar()
+            ForEach(store.globalSources.filter(\.needsAccess)) { source in
+                NoticeLine(text: "macOS needs you to pick “\(source.label)” again before The Vault can read it.",
+                           dot: Theme.warning) {
+                    Button("Locate…") { SourcePicker.relocate(source, into: store) }.buttonStyle(.quiet)
+                }
+            }
             if !offlineInView.isEmpty {
                 NoticeLine(offlineInView.count == 1
                            ? "\(offlineInView[0].label) is disconnected. Its clips show without frames until you plug it in."
@@ -146,7 +170,7 @@ private struct LibraryPage: View {
 
     /// Disconnected library sources whose clips are on screen.
     private var offlineInView: [Source] {
-        let offline = store.globalSources.filter { !$0.isAvailable }
+        let offline = store.globalSources.filter { !$0.isAvailable && !$0.needsAccess }
         if case .source(let id) = store.sidebarSelection { return offline.filter { $0.id == id } }
         return offline
     }
@@ -168,8 +192,12 @@ private struct LibraryPage: View {
             if !store.globalSources.isEmpty {
                 Divider()
                 ForEach(store.globalSources) { source in
-                    Menu(source.isAvailable ? source.label : "\(source.label) (disconnected)") {
+                    Menu(source.isAvailable ? source.label
+                         : "\(source.label) (\(source.needsAccess ? "needs access" : "disconnected"))") {
                         Button("Show Clips") { store.sidebarSelection = .source(source.id) }
+                        if source.needsAccess {
+                            Button("Locate Folder…") { SourcePicker.relocate(source, into: store) }
+                        }
                         Button("Reveal in Finder") { NSWorkspace.shared.reveal([source.url]) }
                         Button("Re-index") { store.reindexSource(source.id) }.disabled(!source.isAvailable)
                         Divider()

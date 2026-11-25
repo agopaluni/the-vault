@@ -90,7 +90,7 @@ struct DetailPanel: View {
             }
             KeyButton("Copy Path", shortcut: Shortcut("c", [.command, .shift]), role: .standalone,
                       registersShortcut: false) {
-                NSPasteboard.general.writeFileURLs([item.url])
+                NSPasteboard.general.writeFileURLs(store.fileURLs(for: [item.id]))
             }
         }
     }
@@ -186,7 +186,9 @@ private struct PreviewArea: View {
     var body: some View {
         switch item.kind {
         case .photo: PhotoPreview(item: item)
-        case .video: VideoPreview(url: item.url)
+        // Open the clip's source first: AVPlayer reads lazily for as long as
+        // it plays, and the source's scope stays open while it's in the library.
+        case .video: VideoPreview(url: SourceAccess.shared.withAccess(to: item) { item.url })
         }
     }
 }
@@ -223,7 +225,7 @@ private struct PhotoPreview: View {
         .task(id: item.id) {
             image = await ThumbnailService.shared.thumbnail(for: item)
             // For full-res, load the original directly if readable.
-            if let full = NSImage(contentsOf: item.url) { image = full }
+            if item.isReadable, let full = NSImage(contentsOf: item.url) { image = full }
         }
     }
 }

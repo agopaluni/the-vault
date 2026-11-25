@@ -17,7 +17,8 @@ enum MediaDrag {
     /// NSItemProvider that exposes the file's real URL to the drag session.
     static func itemProvider(for item: MediaItem) -> NSItemProvider {
         let provider = NSItemProvider()
-        let url = item.url
+        // Sandbox: another app can only receive a file this app can read.
+        let url = SourceAccess.shared.withAccess(to: item) { item.url }
         let typeID = (UTType(filenameExtension: url.pathExtension)
                       ?? .data).identifier
 

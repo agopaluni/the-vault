@@ -54,7 +54,7 @@ enum OnDeviceAnalyzer {
     /// Run the full on-device pass for one item. Returns nil if the file is
     /// unreadable (e.g. drive unmounted).
     static func analyze(_ item: MediaItem, highPrecisionMotion: Bool) -> MediaAnalysis? {
-        guard FileManager.default.fileExists(atPath: item.path) else { return nil }
+        guard item.isReadable else { return nil }
         switch item.kind {
         case .photo: return analyzePhoto(item)
         case .video: return analyzeVideo(item, highPrecision: highPrecisionMotion)

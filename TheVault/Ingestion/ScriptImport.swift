@@ -11,6 +11,7 @@
 
 import Foundation
 import PDFKit
+import AppKit
 
 enum ScriptImportError: LocalizedError {
     case unreadable(String)
@@ -385,24 +386,35 @@ enum ScriptImport {
     /// or an export).
     static let safeXML: XMLNode.Options = [.nodeLoadExternalEntitiesNever]
 
-    /// Plain text for .txt / .fountain, or via macOS `textutil` for Word, RTF, Pages-exported docs.
+    /// Word / RTF / OpenDocument readers, in-process (no `textutil` child
+    /// process). HTML and web archives are deliberately absent: they'd load WebKit.
+    static let documentTypes: [String: NSAttributedString.DocumentType] = [
+        "docx": .officeOpenXML, "doc": .docFormat, "rtf": .rtf, "rtfd": .rtfd,
+        "odt": .openDocument, "wordml": .wordML
+    ]
+
+    /// Plain text for .txt / .fountain; Word, RTF and OpenDocument through
+    /// AppKit's document readers; anything else as text if it decodes.
     static func plainText(_ url: URL) -> String? {
         let ext = url.pathExtension.lowercased()
-        if ["txt", "fountain", "spmd", "text", "md", "csv", "tsv"].contains(ext) {
-            return (try? String(contentsOf: url, encoding: .utf8)) ?? (try? String(contentsOf: url, encoding: .isoLatin1))
+        if let type = documentTypes[ext] {
+            guard let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize,
+                  size <= 32 << 20,
+                  let doc = try? NSAttributedString(url: url, options: [.documentType: type],
+                                                    documentAttributes: nil) else { return nil }
+            return doc.string
         }
-        guard let data = run("/usr/bin/textutil", ["-convert", "txt", "-stdout", url.path]) else { return nil }
-        return String(data: data, encoding: .utf8)
+        return (try? String(contentsOf: url, encoding: .utf8)) ?? (try? String(contentsOf: url, encoding: .isoLatin1))
     }
 
     /// Every worksheet of an .xlsx as rows of cell strings.
     static func xlsxSheets(_ url: URL) -> [[[String]]]? {
-        guard let listing = run("/usr/bin/unzip", ["-Z1", url.path]).flatMap({ String(data: $0, encoding: .utf8) })
-        else { return nil }
-        let members = listing.split(separator: "\n").map(String.init)
+        // Read in-process (ZipReader), not by running /usr/bin/unzip.
+        guard let zip = ZipReader(url: url) else { return nil }
+        let members = zip.names
         var shared: [String] = []
         if members.contains("xl/sharedStrings.xml"),
-           let data = run("/usr/bin/unzip", ["-p", url.path, "xl/sharedStrings.xml"]),
+           let data = zip.contents(of: "xl/sharedStrings.xml"),
            let doc = try? XMLDocument(data: data, options: ScriptImport.safeXML),
            let items = try? doc.nodes(forXPath: "//*[local-name()='si']") {
             shared = items.map { si in
@@ -413,7 +425,7 @@ enum ScriptImport {
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
         var sheets: [[[String]]] = []
         for member in sheetNames {
-            guard let data = run("/usr/bin/unzip", ["-p", url.path, member]),
+            guard let data = zip.contents(of: member),
                   let doc = try? XMLDocument(data: data, options: ScriptImport.safeXML),
                   let rowNodes = try? doc.nodes(forXPath: "//*[local-name()='row']") else { continue }
             var rows: [[String]] = []
@@ -469,36 +481,5 @@ enum ScriptImport {
         }
         if !field.isEmpty || !row.isEmpty { row.append(field); rows.append(row) }
         return rows
-    }
-
-    /// Run a system tool on a file someone else made. Output is capped (a zip
-    /// bomb disguised as .xlsx can't fill memory) and the tool is stopped if it
-    /// runs too long (a malformed document can't hang the app).
-    private static func run(_ tool: String, _ args: [String],
-                            maxBytes: Int = 32 << 20, timeout: TimeInterval = 20) -> Data? {
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: tool)
-        p.arguments = args
-        let out = Pipe()
-        p.standardOutput = out
-        p.standardError = FileHandle.nullDevice
-        do { try p.run() } catch { return nil }
-        let deadline = DispatchWorkItem { if p.isRunning { p.terminate() } }
-        DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: deadline)
-        defer { deadline.cancel() }
-
-        var data = Data()
-        let reader = out.fileHandleForReading
-        while true {
-            let chunk = reader.availableData          // blocks until data or EOF
-            if chunk.isEmpty { break }
-            data.append(chunk)
-            if data.count > maxBytes {
-                p.terminate()
-                return nil
-            }
-        }
-        p.waitUntilExit()
-        return p.terminationStatus == 0 && p.terminationReason == .exit ? data : nil
     }
 }

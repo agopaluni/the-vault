@@ -68,7 +68,7 @@ struct ClaudeSlateReader {
 
     /// Labeled JPEG frames: head (0.5 s, 1.5 s), middle, and optionally tail.
     static func frames(for item: MediaItem, includeTail: Bool) -> [(String, Data)] {
-        guard item.kind == .video, FileManager.default.fileExists(atPath: item.path) else { return [] }
+        guard item.kind == .video, item.isReadable else { return [] }
         let asset = AVURLAsset(url: item.url)
         let d = item.duration ?? CMTimeGetSeconds(asset.duration)
         guard d.isFinite, d > 0 else { return [] }
