@@ -187,6 +187,4 @@ struct MediaAnalysis: Codable, Hashable {
         self.fileFingerprint = fileFingerprint
     }
 
-    var hasMistakeFlag: Bool { flags.contains { $0.isMistake } }
-    var hasQualityIssue: Bool { !flags.isEmpty }
 }

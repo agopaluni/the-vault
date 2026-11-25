@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Vault — Quieter Chrome</title>
+<style>
+:root {
+  --bay: #1A1A1E; --panel: #222227; --raised: #2B2B31; --hover: #33333A;
+  --hair: #3A3A42; --well: #141417;
+  --amber: #FFB020; --amber-edge: #C98A1A;
+  --t1: #F2F2F5; --t2: #BEBEC8; --t3: #9696A0;
+  --green: #7DD957; --warn: #F5A524; --danger: #FF7A6E;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+* { box-sizing: border-box; }
+html { background: #101013; color: var(--t1); }
+body { margin: 0; font: 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+::selection { background: rgba(255,176,32,.35); color: #fff; }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+/* ---------- document ---------- */
+.doc { max-width: 1240px; margin: 0 auto; padding: 56px 32px 120px; }
+.doc > header { max-width: 720px; margin-bottom: 56px; }
+h1 { font-size: 30px; line-height: 1.15; letter-spacing: -.02em; margin: 0 0 14px; font-weight: 650; }
+h2 { font-size: 20px; letter-spacing: -.01em; margin: 72px 0 8px; font-weight: 620; }
+h3 { font-size: 14px; margin: 28px 0 6px; font-weight: 620; color: var(--t1); }
+p, li { color: var(--t2); max-width: 70ch; }
+.lead { font-size: 16px; color: var(--t2); }
+nav.jump { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 22px; font-size: 13px; }
+nav.jump a { color: var(--t2); text-decoration: none; border-bottom: 1px solid var(--hair); padding-bottom: 1px; }
+nav.jump a:hover { color: var(--t1); border-color: var(--t3); }
+ul.tight { padding-left: 18px; margin: 8px 0; } ul.tight li { margin: 4px 0; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+@media (max-width: 900px) { .cols { grid-template-columns: 1fr; } }
+code { font: 12.5px var(--mono); color: var(--t1); background: var(--raised); padding: 1px 5px; border-radius: 4px; }
+.note { font-size: 12.5px; color: var(--t3); }
+
+/* ---------- the button language ---------- */
+.tray { display: inline-flex; align-items: center; gap: 3px; padding: 3px; background: var(--well);
+  border: 1px solid #2C2C33; border-radius: 10px; }
+.key { all: unset; box-sizing: border-box; height: 26px; padding: 0 10px; border-radius: 7px; cursor: default;
+  display: inline-flex; align-items: center; gap: 9px; font: 500 13px var(--sans); color: var(--t2);
+  border: 1px solid transparent; white-space: nowrap; transition: background .12s, color .12s; }
+.key kbd { font: 500 12px var(--sans); color: var(--t3); letter-spacing: .03em; }
+.key:hover { background: var(--raised); color: var(--t1); }
+.key:active { background: var(--hover); }
+.key.solo { background: var(--raised); border-color: var(--hair); color: var(--t1); }
+.key.solo:hover { background: var(--hover); }
+.key.primary { background: var(--amber); border-color: #FFC65A; color: #1A1A1E; font-weight: 600; }
+.key.primary kbd { color: rgba(26,26,30,.72); }
+.key.primary:hover { background: #FFBC3D; }
+.key.primary:active { background: var(--amber-edge); }
+.key[disabled] { opacity: .4; pointer-events: none; }
+.key.focus { outline: 2px solid var(--amber); outline-offset: 2px; }
+.ib { all: unset; width: 26px; height: 26px; border-radius: 6px; display: inline-grid; place-items: center; color: var(--t2); cursor: default; }
+.ib:hover { background: var(--raised); color: var(--t1); }
+.ib svg { width: 16px; height: 16px; }
+.quiet { all: unset; font: 500 12px var(--sans); color: var(--t2); padding: 2px 6px; border-radius: 5px; cursor: default; }
+.quiet:hover { background: var(--raised); color: var(--t1); }
+.seg { display: inline-flex; padding: 2px; gap: 2px; background: var(--well); border: 1px solid #2C2C33; border-radius: 8px; }
+.seg button { all: unset; font: 500 12px var(--sans); color: var(--t2); padding: 3px 10px; border-radius: 6px; cursor: default; white-space: nowrap; }
+.seg button[aria-pressed="true"] { background: var(--raised); color: var(--t1); box-shadow: inset 0 0 0 1px var(--hair); }
+.seg button .n { color: var(--t3); margin-left: 5px; font-variant-numeric: tabular-nums; }
+
+.specimen { display: grid; grid-template-columns: 200px 1fr; gap: 14px 28px; align-items: center;
+  background: var(--bay); border: 1px solid var(--hair); border-radius: 12px; padding: 28px; margin-top: 18px; }
+.specimen .lbl { font-size: 12.5px; color: var(--t3); }
+.specimen .row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+
+/* ---------- mock window ---------- */
+.mock { margin-top: 18px; }
+.mockbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 16px; }
+.mockbar .cap { font-size: 13px; color: var(--t3); }
+.stage { position: relative; }
+.stage img.before { display: none; width: 100%; border-radius: 10px; border: 1px solid var(--hair); }
+.stage[data-show="before"] img.before { display: block; }
+.stage[data-show="before"] .win { display: none; }
+.win { width: 100%; height: 720px; border-radius: 10px; overflow: hidden; border: 1px solid #45454E;
+  box-shadow: 0 30px 60px -20px rgba(0,0,0,.6), 0 0 0 1px rgba(0,0,0,.5);
+  display: grid; grid-template-columns: 208px 1fr; background: var(--bay); font-size: 13px; }
+
+.side { background: var(--panel); border-right: 1px solid var(--hair); display: flex; flex-direction: column; min-width: 0; }
+.side .top { height: 52px; display: flex; align-items: center; padding: 0 12px 0 18px; gap: 8px; }
+.lights { display: flex; gap: 8px; } .lights i { width: 12px; height: 12px; border-radius: 50%; background: #4A4A52; display: block; }
+.side .top .ib { margin-left: auto; }
+.side .grp { padding: 6px 10px; }
+.side .h { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; color: var(--t3); padding: 10px 8px 4px; }
+.side .it { display: flex; align-items: center; gap: 8px; padding: 0 8px; height: 26px; border-radius: 6px; color: var(--t2); white-space: nowrap; }
+.side .it svg { width: 15px; height: 15px; color: var(--t3); flex: none; }
+.side .it .c { margin-left: auto; font-size: 11px; color: var(--t3); font-variant-numeric: tabular-nums; }
+.side .it.on { background: var(--raised); color: var(--t1); }
+.side .it.on svg { color: var(--amber); }
+.side .it span.nm { overflow: hidden; text-overflow: ellipsis; }
+.side .foot { margin-top: auto; padding: 12px 18px 14px; font-size: 11.5px; color: var(--t3); display: flex; align-items: center; gap: 7px; border-top: 1px solid var(--hair); }
+.dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none; }
+
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.tb { height: 52px; flex: none; display: flex; align-items: center; gap: 22px; padding: 0 14px 0 20px; border-bottom: 1px solid var(--hair); background: var(--panel); }
+.tb .title { font-weight: 600; font-size: 13px; color: var(--t1); white-space: nowrap; }
+.steps { display: flex; gap: 2px; align-self: stretch; }
+.steps a { display: flex; align-items: center; padding: 0 10px; color: var(--t3); text-decoration: none; font-weight: 500; position: relative; white-space: nowrap; }
+.steps a:hover { color: var(--t2); }
+.steps a.on { color: var(--t1); }
+.steps a.on::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; background: var(--amber); border-radius: 2px 2px 0 0; }
+.steps a .w { margin-left: 6px; font-size: 11px; color: var(--warn); }
+.tb .end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+
+.ctx { height: 38px; flex: none; display: flex; align-items: center; gap: 14px; padding: 0 14px 0 20px; border-bottom: 1px solid var(--hair); font-size: 12px; color: var(--t3); }
+.ctx .end { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.search { display: flex; align-items: center; gap: 6px; height: 24px; width: 190px; padding: 0 8px; border-radius: 6px; background: var(--well); border: 1px solid #2C2C33; color: var(--t3); font-size: 12px; }
+.search svg { width: 13px; height: 13px; }
+.menu { display: inline-flex; align-items: center; gap: 4px; color: var(--t2); font-size: 12px; padding: 2px 6px; border-radius: 5px; }
+.menu:hover { background: var(--raised); color: var(--t1); }
+.menu svg { width: 10px; height: 10px; color: var(--t3); }
+
+.body { flex: 1; min-height: 0; overflow: auto; }
+.body::-webkit-scrollbar { width: 10px; } .body::-webkit-scrollbar-thumb { background: #3A3A42; border-radius: 6px; border: 3px solid var(--bay); }
+
+/* Log list */
+.sh { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 9px; height: 34px; padding: 0 20px; background: rgba(26,26,30,.96); border-bottom: 1px solid var(--hair); }
+.sh b { font-weight: 600; color: var(--t1); }
+.sh .loc { color: var(--t3); font-size: 12px; }
+.sh .c { margin-left: auto; color: var(--t3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.r { display: grid; grid-template-columns: 64px minmax(140px,auto) 1fr auto 44px 22px; align-items: center; gap: 14px; height: 50px; padding: 0 20px; border-bottom: 1px solid #26262C; }
+.r:hover { background: #202025; }
+.r.sel { background: rgba(255,176,32,.11); }
+.r .th { width: 64px; height: 36px; border-radius: 4px; object-fit: cover; background: var(--raised); display: block; }
+.r .nm { display: flex; flex-direction: column; min-width: 0; }
+.r .nm .a { font: 600 13px var(--mono); color: var(--t1); white-space: nowrap; }
+.r .nm .a.txt { font-family: var(--sans); }
+.r .nm .f { font-size: 11.5px; color: var(--t3); }
+.r .chk { font-size: 12px; color: var(--warn); display: flex; gap: 10px; align-items: center; white-space: nowrap; overflow: hidden; }
+.r .how { display: flex; gap: 8px; color: #6F6F79; }
+.r .how svg { width: 14px; height: 14px; }
+.r:hover .how { color: var(--t3); }
+.r .d { font-size: 12px; color: var(--t3); text-align: right; font-variant-numeric: tabular-nums; }
+.r .st { color: transparent; display: grid; place-items: center; }
+.r .st svg { width: 15px; height: 15px; }
+.r:hover .st { color: #6F6F79; }
+.r .st.on { color: var(--amber); }
+.r.ng { opacity: .5; }
+.r.ng .nm .a::after { content: "NG"; font: 700 10px var(--sans); color: var(--danger); margin-left: 8px; letter-spacing: .04em; }
+
+/* Footage grid */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; padding: 16px 20px 24px; }
+.tile { position: relative; aspect-ratio: 16/9; border-radius: 6px; overflow: hidden; background: var(--raised); }
+.tile img { width: 100%; height: 100%; object-fit: cover; display: block; filter: saturate(.85); }
+.tile .scrim { position: absolute; inset: auto 0 0 0; height: 46%; background: linear-gradient(to top, rgba(0,0,0,.72), transparent); }
+.tile .lb { position: absolute; left: 7px; bottom: 5px; font: 600 11px var(--mono); color: #fff; }
+.tile .du { position: absolute; right: 7px; bottom: 5px; font: 500 11px var(--sans); color: rgba(255,255,255,.85); font-variant-numeric: tabular-nums; }
+.tile.sel { box-shadow: 0 0 0 2px var(--amber); }
+.banner { display: flex; align-items: center; gap: 10px; margin: 14px 20px 0; padding: 9px 12px; border: 1px solid var(--hair); border-radius: 8px; color: var(--t2); font-size: 12.5px; background: var(--panel); }
+.banner .end { margin-left: auto; }
+
+/* Sketch */
+.sk { display: grid; grid-template-columns: 236px 1fr; height: 100%; min-height: 0; }
+.bin { border-right: 1px solid var(--hair); overflow: auto; background: var(--bay); }
+.bin .bh { position: sticky; top: 0; background: var(--bay); padding: 10px 12px 6px; font-size: 11px; font-weight: 600; color: var(--t3); z-index: 1; }
+.bi { display: grid; grid-template-columns: 40px 1fr auto; gap: 9px; align-items: center; height: 34px; padding: 0 12px; }
+.bi:hover { background: #202025; }
+.bi img { width: 40px; height: 23px; object-fit: cover; border-radius: 3px; }
+.bi .a { font: 600 12px var(--mono); color: var(--t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bi .a.txt { font-family: var(--sans); font-weight: 500; }
+.canvas { overflow: auto; padding: 16px 18px 40px; display: flex; flex-direction: column; gap: 14px; }
+.sec { background: var(--panel); border: 1px solid var(--hair); border-radius: 10px; padding: 10px 12px 12px; }
+.sec.on { border-color: var(--amber); }
+.sec header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 9px; }
+.sec header b { font-weight: 600; }
+.sec header .slug { font-size: 11.5px; color: var(--t3); letter-spacing: .02em; }
+.sec header .rt { margin-left: auto; font-size: 12px; color: var(--t3); font-variant-numeric: tabular-nums; }
+.blocks { display: flex; flex-wrap: wrap; gap: 4px; }
+.blk { background: var(--raised); border-radius: 6px; overflow: hidden; flex: none; }
+.blk .im { height: 54px; position: relative; border-top: 3px solid; }
+.blk .im img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.blk .cap { padding: 4px 7px 5px; display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+.blk .cap .a { font: 600 11px var(--mono); color: var(--t1); white-space: nowrap; }
+.blk .cap .n { font-size: 11px; color: var(--t3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Hand off */
+.ho { max-width: 560px; margin: 0 auto; padding: 40px 0 60px; }
+.ho h4 { font-size: 20px; font-weight: 600; margin: 0 0 6px; letter-spacing: -.01em; }
+.ho > p { margin: 0 0 28px; font-size: 13px; }
+.field { display: grid; grid-template-columns: 110px 1fr; gap: 10px 18px; align-items: center; margin-bottom: 18px; }
+.field > span:first-child { color: var(--t3); font-size: 12.5px; }
+.field .sub { grid-column: 2; font-size: 11.5px; color: var(--t3); margin-top: -4px; }
+.check { display: inline-flex; gap: 8px; align-items: center; color: var(--t2); font-size: 12.5px; }
+.check i { width: 14px; height: 14px; border-radius: 4px; background: var(--amber); display: grid; place-items: center; }
+.check i svg { width: 10px; height: 10px; color: #1A1A1E; }
+.other { margin-top: 34px; border-top: 1px solid var(--hair); }
+.other .oh { font-size: 11px; font-weight: 600; color: var(--t3); padding: 16px 0 6px; }
+.other .o { display: grid; grid-template-columns: 1fr auto; gap: 2px 18px; align-items: center; padding: 10px 0; border-bottom: 1px solid #26262C; }
+.other .o b { font-weight: 500; color: var(--t1); font-size: 13px; }
+.other .o span { font-size: 12px; color: var(--t3); grid-column: 1; }
+.other .o .quiet { grid-row: 1 / span 2; grid-column: 2; }
+
+/* lists of cuts */
+.cut { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; }
+@media (max-width: 900px) { .cut { grid-template-columns: 1fr; } }
+.cut li { margin: 6px 0; }
+.cut li b { color: var(--t1); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="doc">
+
+<header>
+  <h1>The Vault: quieter chrome</h1>
+  <p class="lead">Same room, same light. The Dark Edit Bay palette and the one amber accent stay. What changes is how much the app talks: one toolbar instead of six stacked bars, one button language with the shortcut written on the button, and nothing on screen that the footage doesn't need.</p>
+  <p class="note">Mockups use your real <em>More Or Less</em> data: 84 clips, their names, durations, cached frames and the Sketch you built. Each one has a toggle to compare against the current screen.</p>
+  <nav class="jump">
+    <a href="#principles">Principles</a><a href="#buttons">Buttons</a><a href="#log">Log</a>
+    <a href="#footage">Footage</a><a href="#sketch">Sketch</a><a href="#handoff">Hand Off</a>
+    <a href="#cuts">What goes</a><a href="#code">Code cleanup</a><a href="#next">Decisions</a>
+  </nav>
+</header>
+
+<section id="principles">
+  <h2>What's cluttering it now</h2>
+  <div class="cols">
+    <div>
+      <h3>Too many bars</h3>
+      <p>The Log step stacks six horizontal bands before the first clip: window toolbar, project header, step bar, action bar, a count line, then the scene header. A status bar at the bottom repeats counts already shown above.</p>
+      <h3>Everything is a pill</h3>
+      <p>"Slate", "Audio", "Manual", "Drive disconnected", "Locations (1)", "in sketch" are all capsules. When everything is a chip, nothing is. That's the main thing that reads as generated rather than designed.</p>
+    </div>
+    <div>
+      <h3>Icon + label on every button</h3>
+      <p>There are 16 amber primary buttons across the app (the design system allows one per screen) and 71 one-off button styles. Toolbar icons at the top left (home, new project, folder, docs) have no labels and no clear job.</p>
+      <h3>Explaining instead of showing</h3>
+      <p>Hand Off has a paragraph under every option. The steps carry numbered discs. A film person knows what "Save for Premiere" does.</p>
+    </div>
+  </div>
+  <h3>The rules going forward</h3>
+  <ul class="tight">
+    <li><b style="color:var(--t1)">One bar of chrome per screen.</b> The window toolbar holds the project name, the four steps, and that step's buttons. A single thin context line under it holds counts, search and filters. No status bar.</li>
+    <li><b style="color:var(--t1)">Text over pills.</b> Metadata is plain tertiary text or a small icon. Capsules survive only where a chip is the thing you act on.</li>
+    <li><b style="color:var(--t1)">Buttons carry their shortcut, not an icon.</b> Labels are verbs. Icons appear only on icon-only buttons, which always have a tooltip.</li>
+    <li><b style="color:var(--t1)">One amber button per screen</b>, and it's always the next step.</li>
+    <li><b style="color:var(--t1)">Hover reveals, rest is calm.</b> Star, rename and per-row actions appear on hover or selection; circled takes keep their star.</li>
+  </ul>
+</section>
+
+<section id="buttons">
+  <h2>The button language</h2>
+  <p>Taken from your reference: secondary and primary sit together in a recessed tray, and each carries its keyboard shortcut in a dimmer tone of the label colour. Amber replaces the green. In SwiftUI this is one <code>KeyButtonStyle</code> that reads the button's <code>.keyboardShortcut</code>, so the label can't drift from the real shortcut.</p>
+  <div class="specimen">
+    <span class="lbl">Tray: secondary + primary</span>
+    <div class="row">
+      <span class="tray"><button class="key">Read again <kbd>⇧⌘R</kbd></button><button class="key primary">Continue to Sketch <kbd>⌘3</kbd></button></span>
+      <span class="tray"><button class="key">Add Source <kbd>⌘O</kbd></button><button class="key primary">Add 10 to Film <kbd>⌘↩</kbd></button></span>
+    </div>
+    <span class="lbl">States (primary)</span>
+    <div class="row">
+      <button class="key primary">Default <kbd>⌘S</kbd></button>
+      <button class="key primary" style="background:#FFBC3D">Hover <kbd>⌘S</kbd></button>
+      <button class="key primary" style="background:var(--amber-edge)">Pressed <kbd>⌘S</kbd></button>
+      <button class="key primary focus">Focused <kbd>⌘S</kbd></button>
+      <button class="key primary" disabled>Disabled <kbd>⌘S</kbd></button>
+      <button class="key primary" style="gap:10px"><span style="width:60px;height:3px;border-radius:2px;background:rgba(26,26,30,.25);position:relative;overflow:hidden;display:inline-block"><span style="position:absolute;inset:0 45% 0 0;background:#1A1A1E"></span></span>Reading 46 of 84</button>
+    </div>
+    <span class="lbl">Standalone secondary</span>
+    <div class="row">
+      <button class="key solo">Rename… <kbd>↩</kbd></button>
+      <button class="key solo">Circle <kbd>C</kbd></button>
+      <button class="key solo">Mark NG <kbd>X</kbd></button>
+      <span class="note">Shortcut shown only where one exists.</span>
+    </div>
+    <span class="lbl">Icon-only, quiet, segmented</span>
+    <div class="row">
+      <button class="ib" title="Show sidebar"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M6 2.5v11"/></svg></button>
+      <button class="ib" title="More"><svg viewBox="0 0 16 16" fill="currentColor"><circle cx="3.5" cy="8" r="1.2"/><circle cx="8" cy="8" r="1.2"/><circle cx="12.5" cy="8" r="1.2"/></svg></button>
+      <button class="quiet">Use slate</button><button class="quiet">Rename…</button>
+      <span class="seg"><button aria-pressed="true">In Film<span class="n">84</span></button><button>Not Added<span class="n">10</span></button><button>All<span class="n">94</span></button></span>
+    </div>
+  </div>
+</section>
+
+<section id="log">
+  <h2>Log</h2>
+  <p>One toolbar, one context line, then clips. Each row reads left to right as a logging sheet: frame, name, the file it came from, how it was read (as two small icons), duration. The star appears on hover and stays on circled takes. Two of your clips are both named <b style="color:var(--t1)">1A T1</b>; that's real, and it's the kind of row that should speak up.</p>
+  <div class="mock">
+    <div class="mockbar"><span class="cap">Log · selection on 1A T2</span>
+      <span class="seg" data-for="s-log"><button aria-pressed="true">Proposed</button><button>Current</button></span></div>
+    <div class="stage" id="s-log">
+      <div class="win">
+        <aside class="side" data-side></aside>
+        <div class="main">
+          <div class="tb"><span class="title">More Or Less</span>
+            <nav class="steps"><a>Footage</a><a class="on">Log<span class="w">1 to check</span></a><a>Sketch</a><a>Hand Off</a></nav>
+            <div class="end"><span class="tray"><button class="key">Read again <kbd>⇧⌘R</kbd></button><button class="key primary">Continue to Sketch <kbd>⌘3</kbd></button></span>
+              <button class="ib" title="Project"><svg viewBox="0 0 16 16" fill="currentColor"><circle cx="3.5" cy="8" r="1.2"/><circle cx="8" cy="8" r="1.2"/><circle cx="12.5" cy="8" r="1.2"/></svg></button></div>
+          </div>
+          <div class="ctx"><span id="logcount"></span>
+            <div class="end"><span class="menu">Circled only</span><span class="menu">All locations <svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 4l3 3 3-3"/></svg></span>
+              <span class="search"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>Find a take</span></div>
+          </div>
+          <div class="body" id="log-body"></div>
+        </div>
+      </div>
+      <img class="before" src="before-log.jpg" alt="Current Log screen">
+    </div>
+  </div>
+</section>
+
+<section id="footage">
+  <h2>Footage</h2>
+  <p>Frames are 16:9 like the footage, not cropped to squares. The scene/take label sits on the frame. "Drive disconnected" is said once in a banner, not stamped on all 84 tiles. Sources move here from the sidebar, because this is the step where they matter.</p>
+  <div class="mock">
+    <div class="mockbar"><span class="cap">Footage · drive unplugged</span>
+      <span class="seg" data-for="s-foot"><button aria-pressed="true">Proposed</button><button>Current</button></span></div>
+    <div class="stage" id="s-foot">
+      <div class="win">
+        <aside class="side" data-side></aside>
+        <div class="main">
+          <div class="tb"><span class="title">More Or Less</span>
+            <nav class="steps"><a class="on">Footage</a><a>Log<span class="w">1 to check</span></a><a>Sketch</a><a>Hand Off</a></nav>
+            <div class="end"><span class="tray"><button class="key">Add Source <kbd>⌘O</kbd></button><button class="key primary">Add 10 to Film <kbd>⌘↩</kbd></button></span></div>
+          </div>
+          <div class="ctx"><span class="seg"><button aria-pressed="true">In Film<span class="n">84</span></button><button>Not Added<span class="n">10</span></button><button>All<span class="n">94</span></button></span>
+            <div class="end"><span class="search"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>Find a take</span></div></div>
+          <div class="body">
+            <div class="banner"><span class="dot" style="background:#6E6E78"></span>ASG_V60 is disconnected. You're seeing saved frames; plug it in to play or read clips.<button class="quiet end">Locate…</button></div>
+            <div class="grid" id="foot-grid"></div>
+          </div>
+        </div>
+      </div>
+      <img class="before" src="before-footage.jpg" alt="Current Footage screen">
+    </div>
+  </div>
+</section>
+
+<section id="sketch">
+  <h2>Sketch</h2>
+  <p>Six toolbar buttons become one <b style="color:var(--t1)">Add</b> menu (Section, Card, From Script…, Split into Scenes…). The coloured stripe on each block already says which scene it's from, so the row of scene chips in every section header goes. The bin's four filter menus fold into the search field. This is your actual Sketch.</p>
+  <div class="mock">
+    <div class="mockbar"><span class="cap">Sketch · Scene 2 selected</span>
+      <span class="seg" data-for="s-sk"><button aria-pressed="true">Proposed</button><button>Current</button></span></div>
+    <div class="stage" id="s-sk">
+      <div class="win">
+        <aside class="side" data-side></aside>
+        <div class="main">
+          <div class="tb"><span class="title">More Or Less</span>
+            <nav class="steps"><a>Footage</a><a>Log<span class="w">1 to check</span></a><a class="on">Sketch</a><a>Hand Off</a></nav>
+            <div class="end"><span class="tray"><button class="key">Add <kbd>⌘N</kbd></button><button class="key primary">Continue to Hand Off <kbd>⌘4</kbd></button></span></div>
+          </div>
+          <div class="ctx"><span id="skcount"></span>
+            <div class="end"><span class="seg"><button>Even</button><button aria-pressed="true">By length</button></span></div></div>
+          <div class="body" style="overflow:hidden">
+            <div class="sk">
+              <div class="bin" id="bin"></div>
+              <div class="canvas" id="canvas"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <img class="before" src="before-sketch.jpg" alt="Current Sketch screen">
+    </div>
+  </div>
+</section>
+
+<section id="handoff">
+  <h2>Hand Off</h2>
+  <p>A short form and one button. Premiere and Resolve become separate choices even though both get the same XML, because that's how people think about it; the button says where it's going. Other ways become a plain list.</p>
+  <div class="mock">
+    <div class="mockbar"><span class="cap">Hand Off</span>
+      <span class="seg" data-for="s-ho"><button aria-pressed="true">Proposed</button><button>Current</button></span></div>
+    <div class="stage" id="s-ho">
+      <div class="win">
+        <aside class="side" data-side></aside>
+        <div class="main">
+          <div class="tb"><span class="title">More Or Less</span>
+            <nav class="steps"><a>Footage</a><a>Log<span class="w">1 to check</span></a><a>Sketch</a><a class="on">Hand Off</a></nav>
+            <div class="end"><span class="tray"><button class="key primary">Save for Premiere Pro <kbd>⌘S</kbd></button></span></div>
+          </div>
+          <div class="body">
+            <div class="ho">
+              <h4>Hand off to your editor</h4>
+              <p>Bins for every scene, takes named like 1B T1, circled takes marked, real timecode. Your footage isn't copied.</p>
+              <div class="field"><span>Editor</span><span class="seg"><button aria-pressed="true">Premiere Pro</button><button>DaVinci Resolve</button><button>Final Cut Pro</button></span></div>
+              <div class="field"><span>Include</span><span class="seg"><button aria-pressed="true">Everything but NG</button><button>Circled only</button></span><span class="sub">84 clips</span></div>
+              <div class="field"><span></span><span class="check"><i><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 5.2l2 2L8 3"/></svg></i>Add the Sketch as a sequence</span></div>
+              <div class="other">
+                <div class="oh">Other ways</div>
+                <div class="o"><b>Copy renamed files</b><span>Every clip as 1B_T1.mp4, with a SlateLog.csv</span><button class="quiet">Copy…</button></div>
+                <div class="o"><b>Copy the Sketch in order</b><span>Numbered copies that sort into your cut order</span><button class="quiet">Copy…</button></div>
+                <div class="o"><b>Shot list</b><span>The Sketch as a CSV: scene, take, shot size, notes</span><button class="quiet">Save…</button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <img class="before" src="before-handoff.jpg" alt="Current Hand Off screen">
+    </div>
+  </div>
+</section>
+
+<section id="cuts">
+  <h2>What goes, and where it moves</h2>
+  <p>No feature is removed. Each item below either disappears because it repeats something, or moves to where it's used.</p>
+  <ul class="cut tight">
+    <li><b>Bottom status bar</b>: counts already live in the context line; progress moves into the primary button.</li>
+    <li><b>Four unlabeled toolbar icons</b> (Home, New Project, Add Folder, Docs): Home via the sidebar and ⇧⌘H; the rest are menu commands.</li>
+    <li><b>"All read" status widget</b>: replaced by the step itself, which says "1 to check" or nothing.</li>
+    <li><b>Numbered step discs</b>: plain tabs with an amber underline; ⌘1–⌘4 still work.</li>
+    <li><b>Sidebar Sources section</b>: moves into Footage, where you add and fix sources. The sidebar keeps a single drive-status line.</li>
+    <li><b>Sidebar Library counts and "Untagged"</b>: Library becomes one row; Untagged becomes a filter inside it.</li>
+    <li><b>"Add Footage to Project" button</b> pinned to the sidebar: it's the Footage step's primary action.</li>
+    <li><b>Evidence pills</b> (Slate / Audio / Manual): two small icons with tooltips; full detail in the inspector.</li>
+    <li><b>Per-row pencil</b>: Return or double-click renames; the star shows on hover.</li>
+    <li><b>Scene header location menu icon</b>: location shown as text; change it from the Location menu or the inspector.</li>
+    <li><b>Sketch toolbar's six buttons</b>: one Add menu; "Drag to Editor" moves to Hand Off.</li>
+    <li><b>Scene chips in section headers</b>: the block stripes carry the same information.</li>
+    <li><b>Bin's four filter menus</b>: typed tokens in the search field ("2D", "circled", "MCU").</li>
+    <li><b>Hand Off explanations</b>: one sentence at the top.</li>
+  </ul>
+</section>
+
+<section id="code">
+  <h2>Code cleanup</h2>
+  <p>Found by scanning the source; each gets confirmed again before it's deleted.</p>
+  <div class="cols">
+    <div>
+      <h3>Dead code (never called)</h3>
+      <ul class="tight">
+        <li><code>analyzeItems</code>, <code>poolItemsNotInProject</code>, <code>sourceExists</code>, <code>removeTag</code> in LibraryStore</li>
+        <li><code>canUndoSketch</code>, <code>parentGroup</code>, <code>suggestedLabel</code></li>
+        <li><code>ThumbnailService.clearCache</code>, <code>hasCachedThumbnail</code></li>
+        <li>Theme tokens never used: <code>surfaceHover</code>, <code>accentMuted</code></li>
+      </ul>
+    </div>
+    <div>
+      <h3>Consolidation</h3>
+      <ul class="tight">
+        <li>71 ad-hoc button styles → <code>KeyButtonStyle</code>, <code>QuietButtonStyle</code>, one icon button</li>
+        <li>Chip / pill variants across Slates, Sketch and Detail → one <code>MetaText</code> and one <code>Chip</code></li>
+        <li><code>StatusBar</code> and <code>VaultToolbar</code> removed with the chrome they draw</li>
+        <li>The biggest views (SketchView 1,167 lines, SlatesView 1,056, LibraryStore 1,809) split by responsibility where the redesign already touches them</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="next">
+  <h2>Decisions for you</h2>
+  <ul class="tight">
+    <li><b style="color:var(--t1)">Primary button = "Continue to the next step"</b> once a step's work is done. Or would you rather the primary always be the step's own action (Read Footage, Save for…)?</li>
+    <li><b style="color:var(--t1)">Single-line rows</b> in Log (name and filename stacked, 50pt) vs. the current taller rows.</li>
+    <li><b style="color:var(--t1)">Sources out of the sidebar</b> and into Footage. This is the biggest navigation change.</li>
+    <li><b style="color:var(--t1)">Home screen</b> stays as is apart from the new buttons; I don't think it's part of the clutter problem.</li>
+  </ul>
+</section>
+</div>
+
+<script src="data.js"></script>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const ICON = {
+  slate: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="6.5" width="12" height="7" rx="1"/><path d="M2 6.5l1.2-3.2 11 0-1.2 3.2M6.5 3.3l-1.3 3.2M10.5 3.3l-1.3 3.2"/></svg>',
+  audio: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M3 7v2M5.5 5v6M8 3v10M10.5 5.5v5M13 7v2"/></svg>',
+  manual: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M10.5 3l2.5 2.5L6 12.5H3.5V10z"/></svg>',
+  tail: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="2.5" width="12" height="7" rx="1"/><path d="M2 9.5l1.2 3.2h11l-1.2-3.2"/></svg>',
+  star: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1.8l1.85 3.9 4.25.5-3.15 2.9.85 4.2L8 11.2l-3.8 2.1.85-4.2L1.9 6.2l4.25-.5z"/></svg>',
+  film: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M5 3v10M11 3v10M2 6.3h3M2 9.7h3M11 6.3h3M11 9.7h3"/></svg>',
+  vid: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="4" width="9.5" height="8" rx="1.5"/><path d="M11 7l3.5-2v6L11 9"/></svg>',
+  lib: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="4" width="12" height="9" rx="1.5"/><path d="M4 2.5h8"/><circle cx="6" cy="7.5" r="1"/><path d="M2.5 12l3.5-3 2.5 2 2-1.5 3 2.5"/></svg>',
+  side: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M6 2.5v11"/></svg>',
+  plus: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 3.5v9M3.5 8h9"/></svg>',
+  chev: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 4l4 4-4 4"/></svg>',
+};
+const HUES = ["#FF8A5B","#5BC0EB","#9BC53D","#E55934","#A78BFA","#FDE74C","#F472B6","#34D399","#60A5FA","#FBBF24","#F87171","#2DD4BF"];
+const hue = s => { if (!s) return "#6E6E78"; let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return HUES[h % 12]; };
+const mmss = d => `${Math.floor(d / 60)}:${String(Math.round(d % 60)).padStart(2, "0")}`;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const clips = window.CLIPS;
+const byId = Object.fromEntries(clips.map(c => [c.id, c]));
+const isTake = c => c.kind === "take" && c.take;
+
+/* sidebar */
+const projIcon = t => t === "film" ? ICON.film : ICON.vid;
+const sideHTML = `
+  <div class="top"><span class="lights"><i></i><i></i><i></i></span><button class="ib" title="Hide sidebar">${ICON.side}</button></div>
+  <div class="grp"><div class="it">${ICON.lib}<span class="nm">Library</span></div></div>
+  <div class="grp"><div class="h">Projects <button class="ib" title="New project" style="width:20px;height:20px">${ICON.plus}</button></div>
+    ${window.PROJECTS.map(p => `<div class="it ${p.name === "More Or Less" ? "on" : ""}">${projIcon(p.type)}<span class="nm">${esc(p.name)}</span><span class="c">${p.n}</span></div>`).join("")}
+  </div>
+  <div class="grp"><div class="it" style="color:var(--t3)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" style="width:10px;height:10px"><path d="M6 4l4 4-4 4"/></svg><span class="nm">Tags</span></div></div>
+  <div class="foot"><span class="dot" style="background:#6E6E78"></span>ASG_V60 · disconnected</div>`;
+document.querySelectorAll("[data-side]").forEach(el => el.innerHTML = sideHTML);
+
+/* Log */
+const counts = {};
+clips.filter(isTake).forEach(c => counts[c.label] = (counts[c.label] || 0) + 1);
+const groups = [];
+const order = c => [c.kind === "insert" ? 0 : 1, c.take || 0, c.label];
+const cmp = (a, b) => { const x = order(a), y = order(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1; return 0; };
+for (const c of clips) {
+  const key = c.kind === "roomTone" ? "Room tone" : `Scene ${c.scene ?? "?"}`;
+  let g = groups.find(x => x.key === key);
+  if (!g) groups.push(g = { key, scene: c.scene, items: [] });
+  g.items.push(c);
+}
+const circled = new Set(["1A T2", "1B T2", "2D T3", "3C T2"]);
+const ng = new Set(["1E T1"]);
+const loc = s => !s ? "" : (s.startsWith("2") ? "Washington Sq. Park" : "Jai and Kat's Apartment");
+const firstOf = {}; clips.filter(isTake).forEach(c => firstOf[c.label] ??= c.file);
+groups.forEach(g => g.items.sort(cmp));
+$("#log-body").innerHTML = groups.map(g => `
+  <div class="sh"><span class="dot" style="background:${g.key === "Room tone" ? "#6E6E78" : hue(g.scene)}"></span><b>${esc(g.key)}</b><span class="loc">${esc(loc(g.scene))}</span><span class="c">${g.items.length}</span></div>
+  ${g.items.map(c => {
+    const dup = isTake(c) && counts[c.label] > 1 && firstOf[c.label] !== c.file;
+    const how = (c.how || []).map(h => h === "slateImage" ? `<span title="Read from the slate">${ICON.slate}</span>` : h === "audioCallout" ? `<span title="Heard in the callout">${ICON.audio}</span>` : h === "tailSlate" ? `<span title="Tail slate">${ICON.tail}</span>` : h === "manual" ? `<span title="Named by you">${ICON.manual}</span>` : "").join("");
+    const name = isTake(c) ? `<span class="a">${esc(c.label)}</span>` : `<span class="a txt">${esc(c.label)}</span>`;
+    return `<div class="r ${c.label === "1A T2" ? "sel" : ""} ${ng.has(c.label) ? "ng" : ""}">
+      <img class="th" src="${c.thumb}" alt="" loading="lazy">
+      <div class="nm">${name}<span class="f">${esc(c.file)}</span></div>
+      <div class="chk">${dup ? `Same name as ${esc(firstOf[c.label])}<button class="quiet">Rename…</button>` : ""}</div>
+      <div class="how">${how}</div>
+      <span class="d">${mmss(c.dur)}</span>
+      <span class="st ${circled.has(c.label) ? "on" : ""}" title="Circle">${ICON.star}</span>
+    </div>`;
+  }).join("")}`).join("");
+const nTakes = clips.filter(isTake).length, nIns = clips.filter(c => c.kind === "insert").length, nRT = clips.filter(c => c.kind === "roomTone").length;
+$("#logcount").textContent = `${nTakes} takes · ${nIns} inserts · ${nRT} room tone`;
+
+/* Footage */
+$("#foot-grid").innerHTML = clips.map(c => `
+  <div class="tile ${c.label === "1A T2" ? "sel" : ""}"><img src="${c.thumb}" alt="" loading="lazy"><span class="scrim"></span>
+  <span class="lb">${esc(isTake(c) ? c.label : c.kind === "roomTone" ? "Room tone" : "Insert")}</span><span class="du">${mmss(c.dur)}</span></div>`).join("");
+
+/* Sketch */
+const inSketch = new Set(window.SKETCH.flatMap(s => s.blocks.map(b => b.clip)));
+$("#bin").innerHTML = `<div class="bh"><span class="search" style="width:100%;margin-bottom:8px;font-weight:400"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>2D, circled, MCU…</span>Not in the Sketch yet · ${clips.filter(c => !inSketch.has(c.id)).length}</div>` +
+  clips.filter(c => !inSketch.has(c.id)).map(c => `<div class="bi"><img src="${c.thumb}" alt=""><span class="a ${isTake(c) ? "" : "txt"}">${esc(c.label)}</span><span class="note" style="font-variant-numeric:tabular-nums">${mmss(c.dur)}</span></div>`).join("");
+let total = 0, blocksN = 0;
+$("#canvas").innerHTML = window.SKETCH.map((s, i) => {
+  const [head, slug] = s.title.split(" — ");
+  const run = s.blocks.reduce((t, b) => t + (byId[b.clip]?.dur || 0), 0); total += run; blocksN += s.blocks.length;
+  return `<section class="sec ${i === 1 ? "on" : ""}"><header><b>${esc(head)}</b>${slug ? `<span class="slug">${esc(slug)}</span>` : ""}<span class="rt">${mmss(run)}</span></header>
+    <div class="blocks">${s.blocks.map(b => { const c = byId[b.clip]; if (!c) return "";
+      const w = Math.max(84, Math.min(240, 60 + c.dur * 1.4));
+      return `<div class="blk" style="width:${w}px"><div class="im" style="border-color:${hue(c.scene)}"><img src="${c.thumb}" alt=""></div>
+      <div class="cap"><span class="a">${esc(isTake(c) ? c.label : c.label.replace("Insert — ", "INS "))}</span><span class="n">${b.note ? esc(b.note) : mmss(c.dur)}</span></div></div>`; }).join("")}</div></section>`;
+}).join("");
+$("#skcount").textContent = `${blocksN} shots · ${mmss(total)}`;
+
+/* before / after toggles */
+document.querySelectorAll(".seg[data-for]").forEach(seg => {
+  const stage = document.getElementById(seg.dataset.for);
+  seg.querySelectorAll("button").forEach((b, i) => b.addEventListener("click", () => {
+    seg.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    stage.dataset.show = i ? "before" : "after";
+  }));
+});
+</script>
+</body>
+</html>

@@ -22,7 +22,7 @@ Every project is four steps, in the order the work happens before the edit (⌘1
 3. **Sketch** — block out the cut (below).
 4. **Hand Off** — a file your editor opens directly, or renamed copies (below).
 
-**Read Footage** in the project header runs the free on-device pass (quality check, plus slates in a Film) on every clip not read yet. Rename, change type and delete live in the project's ⋯ menu and the sidebar; deleting asks first and is undoable.
+**Read Footage** (⌘R, in the Log step's header) runs the free on-device pass (quality check, plus slates in a Film) on every clip not read yet. Rename, change type and delete live in the project's ⋯ menu and the sidebar; deleting asks first and is undoable.
 
 ### AI-assisted logging (two tiers)
 
@@ -69,6 +69,15 @@ Every project has a **Sketch** step for blocking out the cut before you build it
 - Blocks are sized by clip length (or uniform), with section and total runtimes. Undo with ⌘Z.
 - **Out:** **Drag to Editor** drops the whole sketch into your editor in order; the ⋯ menu copies clips in sketch order (`001_1E_T2.mov`, … so they sort into place) or exports a numbered **shot list** CSV; Hand Off can include the sketch as a sequence.
 
+### Structure from Script
+In the Sketch, **Structure from Script…** suggests how to structure the film from its screenplay and what was actually shot — at the level of setups (1A, 4B…), never choosing takes.
+
+- **Script:** Final Draft (`.fdx`), PDF (read by its screenplay margins), Fountain, Word/RTF or plain text — scene numbers, headings, who speaks, and INTERCUT cues. **Shot list (optional):** Excel, CSV, PDF, Word or text; columns are found by their headers (Shot, Scene, Size, What we see, Line / cue…).
+- **The footage wins.** The Vault listens to one take of each setup with on-device speech and checks its framing (face size and count), then matches what was said to the script's dialogue to find the lines each setup covers. That places a setup even when its slate is off or missing, and when the shoot drifted from the shot list — a shot-list entry that contradicts what a setup was heard saying is set aside (or swapped for the entry whose cue matches).
+- **The suggestion (free, on this Mac):** scenes in script order; the widest setup opens; singles and OTS coverage alternate on speaker changes inside a **Convo** group; inserts and POVs go where the script's action or the shot list describes them, else beside their neighbouring setup letters; scenes with no footage get a card. Mis-slated setups are flagged.
+- **Refine with Claude (optional):** one request with the script text, what each setup covers, its framing, shot-list hints and the draft (optionally one small frame per setup — no audio or video). The button shows the estimated cost (a few cents); Claude adds line cues and handles intercuts and match cuts.
+- **Apply to Sketch** writes it in (undoable): each setup uses its circled take, or the latest; cues land as block notes.
+
 ### Hand Off (to Premiere Pro, DaVinci Resolve, Final Cut Pro)
 The last step saves one file your editor imports — no footage copied:
 
@@ -82,7 +91,7 @@ The last step saves one file your editor imports — no footage copied:
 - VoiceOver names every clip, take, block and icon button, with actions on Sketch blocks (Edit Note, Move Left/Right, Remove, Expand/Collapse).
 - Native list selection everywhere it matters: arrow keys, ⇧/⌘-click, ⌘A. Every library edit is undoable with ⌘Z.
 - All text clears WCAG AA contrast; Increase Contrast and Reduce Motion are honoured.
-- Toolbars adapt to the window (labels → icons → More menu) down to the 1040-pt minimum with the detail panel open.
+- One bar of chrome per page: the header holds the page's buttons, with each one's keyboard shortcut written on it; there's no separate toolbar or status bar.
 - The visual system is documented in [DESIGN.md](DESIGN.md).
 
 ### Browsing & review

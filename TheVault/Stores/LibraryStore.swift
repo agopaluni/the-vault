@@ -44,6 +44,8 @@ final class LibraryStore: ObservableObject {
         }
     }
     @Published var viewMode: BrowserViewMode = .grid
+    /// Sidebar collapsed (drives the split view, the menu label and header insets).
+    @Published var sidebarHidden = false
 
     // MARK: Navigation (projects-first)
     @Published var route: AppRoute = .home
@@ -86,12 +88,25 @@ final class LibraryStore: ObservableObject {
     @Published var exportResult: String?
 
     /// Per-project undo history for the timeline sketch (most recent last).
+    // Structure from Script (LibraryStore+Structure)
+    @Published var isReadingDialogue = false
+    @Published var dialogueProgress: Double = 0
+    @Published var dialogueStatusText = ""
+    @Published var isRefiningStructure = false
+    @Published var structureError: String?
+    @Published var structureNotice: String?
+    var cancelDialogueReading = false
+
     @Published private(set) var sketchUndo: [UUID: [TimelineSketch]] = [:]
 
     /// Mirrored from AppSettings by the UI. Analysis is now user-triggered by
     /// default, so this is off unless the user opts in.
     var autoAnalyzeOnImport = false
     var highPrecisionMotion = false
+    var lookUpPlaceNames: Bool {
+        get { ingestion.geocodingEnabled }
+        set { ingestion.geocodingEnabled = newValue }
+    }
 
     private let store: JSONVaultStore
     private let ingestion: IngestionService
@@ -326,13 +341,6 @@ final class LibraryStore: ObservableObject {
         return working
     }
 
-    /// What the Library (All Footage) shows: clips not owned by a project.
-    /// Sidebar counts use this too, so the number matches the grid.
-    var libraryItems: [MediaItem] {
-        let owned = projectOwnedSourceIDs
-        return items.filter { !owned.contains($0.sourceID) }
-    }
-
     /// Source IDs hidden from the global browser (project-only sources).
     private var projectOwnedSourceIDs: Set<UUID> {
         Set(sources.filter { !$0.isGlobal }.map(\.id))
@@ -351,10 +359,6 @@ final class LibraryStore: ObservableObject {
 
     var selectedItems: [MediaItem] {
         selection.compactMap { item($0) }
-    }
-
-    var totalFilteredSize: Int64 {
-        filteredItems.reduce(0) { $0 + $1.fileSize }
     }
 
     /// Distinct camera labels across the whole library (for the filter UI).
@@ -378,14 +382,6 @@ final class LibraryStore: ObservableObject {
     /// Sources attached to a project.
     func sources(ownedBy projectID: UUID) -> [Source] {
         sources.filter { $0.projectIDs.contains(projectID) }
-    }
-
-    /// True if this folder is already attached to the given scope.
-    func sourceExists(at url: URL, ownerProject: UUID? = nil) -> Bool {
-        let target = url.standardizedFileURL.path
-        guard let existing = sources.first(where: { $0.canonicalPath == target }) else { return false }
-        if let ownerProject { return existing.projectIDs.contains(ownerProject) }
-        return existing.isGlobal
     }
 
     /// Add a source folder. `ownerProject` nil = a browser source; set = attach
@@ -597,13 +593,6 @@ final class LibraryStore: ObservableObject {
         let targets = itemIDs.compactMap { item($0) }
             .filter { available.contains($0.sourceID) && (force || $0.needsAnalysis) }
         startAnalysis(targets)
-    }
-
-    /// Back-compat alias used by earlier review UI — forces re-analysis.
-    func analyzeItems(_ itemIDs: Set<UUID>) { analyze(itemIDs, force: true) }
-
-    func analyzeSource(_ sourceID: UUID, force: Bool = false) {
-        analyze(Set(items(inSource: sourceID).map(\.id)), force: force)
     }
 
     private func startAnalysis(_ targets: [MediaItem]) {
@@ -945,12 +934,19 @@ final class LibraryStore: ObservableObject {
         scheduleSave()
     }
 
-    func canUndoSketch(_ projectID: UUID) -> Bool { !(sketchUndo[projectID]?.isEmpty ?? true) }
-
     func undoSketch(_ projectID: UUID) {
         guard let idx = projects.firstIndex(where: { $0.id == projectID }),
               let previous = sketchUndo[projectID]?.popLast() else { return }
         projects[idx].sketch = previous
+        scheduleSave()
+    }
+
+    /// Edit one project (undoable when `undo` names the action).
+    func updateProject(_ id: UUID, undo: String? = nil, _ body: (inout Project) -> Void) {
+        guard let idx = projects.firstIndex(where: { $0.id == id }) else { return }
+        if let undo { recordUndo(undo, projects: [id]) }
+        body(&projects[idx])
+        projects[idx].updatedAt = Date()
         scheduleSave()
     }
 
@@ -1116,6 +1112,25 @@ final class LibraryStore: ObservableObject {
         scheduleSave()
     }
 
+    // MARK: - Privacy
+
+    /// Clips holding speech transcribed on this Mac (slate callouts, dialogue).
+    var transcriptCount: Int {
+        items.filter { $0.slate?.transcript != nil || $0.footageReading != nil }.count
+    }
+
+    /// Forget every stored transcript. Slate readings keep their result; the
+    /// Sketch's script matching listens again the next time it's needed.
+    func clearSavedTranscripts() {
+        bulkUpdate {
+            for i in items.indices where items[i].slate?.transcript != nil || items[i].footageReading != nil {
+                items[i].slate?.transcript = nil
+                items[i].footageReading = nil
+            }
+        }
+        scheduleSave()
+    }
+
     // MARK: - Review state (non-destructive; never deletes files)
 
     func setReviewState(_ state: ReviewState, for itemIDs: Set<UUID>) {
@@ -1159,14 +1174,6 @@ final class LibraryStore: ObservableObject {
         recordUndo("Apply Tag", items: itemIDs)
         for id in itemIDs {
             if let idx = itemIndex[id] { items[idx].tagIDs.insert(tagID) }
-        }
-        scheduleSave()
-    }
-
-    func removeTag(_ tagID: UUID, from itemIDs: Set<UUID>) {
-        recordUndo("Remove Tag", items: itemIDs)
-        for id in itemIDs {
-            if let idx = itemIndex[id] { items[idx].tagIDs.remove(tagID) }
         }
         scheduleSave()
     }
@@ -1356,11 +1363,6 @@ final class LibraryStore: ObservableObject {
             .sorted { ($0.captureDate ?? .distantPast) > ($1.captureDate ?? .distantPast) }
     }
 
-    /// Pool clips not yet added to the project.
-    func poolItemsNotInProject(_ projectID: UUID) -> [MediaItem] {
-        poolItems(forProject: projectID).filter { !$0.projectIDs.contains(projectID) }
-    }
-
     // MARK: - Selection helpers
 
     /// ⌘A — select everything currently on screen, in the order it's displayed
@@ -1384,9 +1386,6 @@ final class LibraryStore: ObservableObject {
         let known = Set(selectionOrder)
         for id in current where !known.contains(id) { selectionOrder.append(id) }
     }
-
-    /// Items in pick order (for drag-out and ordered hand-off).
-    var selectedItemsInOrder: [MediaItem] { selectionOrder.compactMap { item($0) } }
 
     /// URLs to drag when a drag starts on `id`: the whole ordered selection if
     /// that clip is part of it, otherwise just that clip.
@@ -1683,7 +1682,13 @@ extension LibraryStore {
     }
 
     nonisolated static func csvField(_ s: String) -> String {
-        guard s.contains(where: { $0 == "," || $0 == "\"" || $0 == "\n" }) else { return s }
+        // Names, notes and cues can come from imported scripts or from Claude.
+        // A field starting with = + - @ (or a tab/CR) is a formula in Excel and
+        // Numbers, so it's prefixed with ' and stays plain text (OWASP CSV
+        // injection). Scene codes and runtimes never start with these.
+        var s = s
+        if let first = s.first, "=+-@\t\r".contains(first) { s = "'" + s }
+        guard s.contains(where: { $0 == "," || $0 == "\"" || $0 == "\n" || $0 == "\r" }) else { return s }
         return "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\""
     }
 }

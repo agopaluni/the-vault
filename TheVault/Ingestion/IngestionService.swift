@@ -21,6 +21,9 @@ protocol IngestionServiceDelegate: AnyObject {
 }
 
 final class IngestionService {
+    /// Settings ▸ Privacy ▸ Look up place names. Off: no coordinates leave the Mac.
+    var geocodingEnabled = true
+
     weak var delegate: IngestionServiceDelegate?
 
     private let queue = DispatchQueue(label: "com.thevault.ingestion", qos: .utility)
@@ -124,6 +127,7 @@ final class IngestionService {
 
     /// Reverse-geocode items that have coordinates, off the indexing path.
     private func scheduleGeocoding(for items: [MediaItem]) {
+        guard geocodingEnabled else { return }
         let located = items.filter { $0.hasLocation }
         guard !located.isEmpty else { return }
         Task.detached(priority: .background) { [weak self] in

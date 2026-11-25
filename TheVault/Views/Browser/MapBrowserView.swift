@@ -74,7 +74,8 @@ struct MapBrowserView: View {
     /// Zoom to fit all located items, with a little padding.
     private func fitRegion() {
         let coords = locatedItems.compactMap { item -> CLLocationCoordinate2D? in
-            guard let lat = item.latitude, let lon = item.longitude else { return nil }
+            guard let lat = item.latitude, let lon = item.longitude,
+                  MetadataExtractor.validCoordinate(lat, lon) else { return nil }
             return CLLocationCoordinate2D(latitude: lat, longitude: lon)
         }
         guard !coords.isEmpty else { return }
@@ -83,8 +84,8 @@ struct MapBrowserView: View {
         let minLon = lons.min()!, maxLon = lons.max()!
         let center = CLLocationCoordinate2D(latitude: (minLat + maxLat) / 2,
                                             longitude: (minLon + maxLon) / 2)
-        let span = MKCoordinateSpan(latitudeDelta: max(0.02, (maxLat - minLat) * 1.4),
-                                    longitudeDelta: max(0.02, (maxLon - minLon) * 1.4))
+        let span = MKCoordinateSpan(latitudeDelta: min(170, max(0.02, (maxLat - minLat) * 1.4)),
+                                    longitudeDelta: min(350, max(0.02, (maxLon - minLon) * 1.4)))
         withAnimation { region = MKCoordinateRegion(center: center, span: span) }
     }
 }

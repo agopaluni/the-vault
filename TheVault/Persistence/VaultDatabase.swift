@@ -52,8 +52,6 @@ final class JSONVaultStore: VaultStore {
         self.fileURL = dir.appendingPathComponent(filename)
     }
 
-    var storageURL: URL { fileURL }
-
     func load() throws -> VaultSnapshot {
         try queue.sync {
             guard FileManager.default.fileExists(atPath: fileURL.path) else {

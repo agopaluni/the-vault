@@ -83,16 +83,16 @@ struct DetailPanel: View {
     }
 
     private func actions(for item: MediaItem) -> some View {
-        HStack {
-            Button {
+        HStack(spacing: 8) {
+            KeyButton("Reveal in Finder", shortcut: Shortcut("r", [.command, .shift]), role: .standalone,
+                      registersShortcut: false) {
                 NSWorkspace.shared.reveal([item.url])
-            } label: { Label("Reveal in Finder", systemImage: "folder") }
-            Button {
+            }
+            KeyButton("Copy Path", shortcut: Shortcut("c", [.command, .shift]), role: .standalone,
+                      registersShortcut: false) {
                 NSPasteboard.general.writeFileURLs([item.url])
-            } label: { Label("Copy Path", systemImage: "doc.on.clipboard") }
+            }
         }
-        .buttonStyle(.bordered)
-        .controlSize(.small)
     }
 }
 

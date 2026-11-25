@@ -50,12 +50,6 @@ struct TimelineSketch: Codable, Hashable {
         return p.child.map { top.group!.blocks[$0] } ?? top
     }
 
-    /// The group a block sits in, if any.
-    func parentGroup(of id: UUID) -> UUID? {
-        guard let p = path(of: id), p.child != nil else { return nil }
-        return sections[p.section].blocks[p.index].id
-    }
-
     /// Section index for `id`, else the last; creates "Sequence 1" if none exist.
     private mutating func sectionIndex(_ id: UUID?) -> Int {
         if sections.isEmpty { sections.append(SketchSection(title: "Sequence 1")) }

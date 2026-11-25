@@ -78,8 +78,6 @@ struct Source: Identifiable, Codable, Hashable {
     /// Standardized path — the identity of a source folder.
     var canonicalPath: String { url.standardizedFileURL.path }
 
-    var isProjectSource: Bool { !projectIDs.isEmpty }
-
     /// No longer referenced by the browser or any project.
     var isOrphaned: Bool { !isGlobal && projectIDs.isEmpty }
 

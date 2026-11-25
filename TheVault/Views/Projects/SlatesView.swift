@@ -20,6 +20,7 @@ struct SlatesView: View {
     @State private var editing: SlateEditRequest?
     @State private var newLocationFor: LocationAssign?
     @State private var showLocations = false
+    @State private var claudeSend: ClaudeSend?
     /// Set by ⌘] / ⌘[ so the list follows the keyboard.
     @State private var scrollTarget: UUID?
 
@@ -88,15 +89,14 @@ struct SlatesView: View {
     var body: some View {
         let b = makeBuckets()
         VStack(spacing: 0) {
-            toolbar(b)
-            statusLine(b)
+            contextBar(b)
             messages
             if b.videos.isEmpty {
                 placeholder(icon: "film", title: "No video clips in this project yet",
-                            detail: "Add clips from Source Media, then read their slates here.")
+                            detail: "Add clips in Footage (⌘1), then read their slates here.")
             } else if b.videos.allSatisfy({ $0.effectiveSlateStatus == nil }) {
                 placeholder(icon: "film.stack", title: "Slates haven't been read yet",
-                            detail: "Detect Scenes & Takes reads the clapperboard and the spoken callout "
+                            detail: "Read Footage (⌘R) reads the clapperboard and the spoken callout "
                                 + "(\"Scene 1B, take 1\") around the clap — on this Mac, for free. "
                                 + "If there's nothing at the start, it checks for a tail slate. "
                                 + "Room tone is picked up when it's called or written on the slate.")
@@ -119,6 +119,8 @@ struct SlatesView: View {
             }
         }
         .focusedSceneValue(\.logCommands, logCommands(b))
+        .stepActions { actions(b) }
+        .claudeConsent($claudeSend)
     }
 
     // MARK: Keyboard (Log menu)
@@ -156,116 +158,71 @@ struct SlatesView: View {
             setShotSize: { store.setShotSize($0, for: sel) })
     }
 
-    // MARK: Toolbar — adapts to the column instead of overflowing
+    // MARK: Header buttons — the step's own action is Read Footage
 
-    private enum Density { case full, icons, compact }
-
-    /// Full labels when there's room, icon-only secondary actions when it's
-    /// tighter, and the primary actions plus a More menu at the narrowest
-    /// (e.g. a 1040-pt window with the detail panel open).
-    private func toolbar(_ b: Buckets) -> some View {
-        let pending = store.slateDetectableItems(b.ids, force: false).count
-        let aiCount = store.slateAICandidates(b.ids).count
-        return ViewThatFits(in: .horizontal) {
-            bar(b, pending: pending, aiCount: aiCount, density: .full)
-            bar(b, pending: pending, aiCount: aiCount, density: .icons)
-            bar(b, pending: pending, aiCount: aiCount, density: .compact)
-        }
-        .controlSize(.small)
-        .padding(.horizontal, 14).padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.surfaceRaised)
-        .popover(isPresented: $showLocations, arrowEdge: .bottom) {
-            LocationsPopover(projectID: projectID).environmentObject(store)
-        }
-    }
-
-    private func bar(_ b: Buckets, pending: Int, aiCount: Int, density: Density) -> some View {
-        HStack(spacing: 8) {
-            // Clips read by an older version of the reader get an "update"
-            // label, so a count appearing after an app update makes sense.
-            let outdated = store.slateDetectableItems(b.ids, force: false).filter { $0.slate != nil }.count
-            if pending > 0 {
-                Button { store.detectSlates(b.ids) } label: {
-                    Label(outdated == pending
-                          ? (density == .compact ? "Update (\(pending))" : "Update Slate Readings (\(pending))")
-                          : (density == .compact ? "Read (\(pending))" : "Read Slates (\(pending))"),
-                          systemImage: "film.stack")
-                }
-                .buttonStyle(.bordered)
-                .disabled(store.isDetectingSlates)
-                .help(outdated == pending
-                      ? "The slate reader has improved — re-read \(pending) clip(s) on this Mac. Your manual fixes are kept."
-                      : "Read \(pending) slate(s) on this Mac (free): picture text + spoken callout, with tail-slate fallback")
-            }
-
-            if aiCount > 0 {
-                Button {
-                    store.readSlatesWithAI(b.ids, apiKey: settings.claudeKey() ?? "")
-                } label: {
-                    Label(density == .full ? "Ask Claude about \(aiCount) unsure clip\(aiCount == 1 ? "" : "s")"
-                                           : "Ask Claude (\(aiCount))",
-                          systemImage: "sparkles")
-                }
-                .buttonStyle(.bordered)
-                .disabled(!settings.hasClaudeKey || store.isDetectingSlates)
-            .help(settings.hasClaudeKey
-                  ? "Send \(aiCount) clip(s) the on-device pass couldn't settle to Claude — uses API credits. "
-                    + "No-slate clips also get a short shot description for their name."
-                  : "Add a Claude API key in Settings ▸ Claude API")
-            }
-
-            Spacer(minLength: 12)
-
-            if density != .compact {
-                Group {
-                    Button { showLocations = true } label: {
-                        Label("Locations (\(store.locations(for: projectID).count))", systemImage: "mappin.and.ellipse")
+    @ViewBuilder
+    private func actions(_ b: Buckets) -> some View {
+        let outdated = store.slateDetectableItems(b.ids, force: false).filter { $0.slate != nil }.count
+        let aiCount = settings.hasClaudeKey ? store.slateAICandidates(b.ids).count : 0
+        let showRead = ReadFootageButton.isShown(store, ids: b.ids, film: true)
+        let showUpdate = outdated > 0 && !store.isReadingFootage
+        if aiCount > 0 || !b.needsReview.isEmpty || showUpdate || showRead {
+            Tray {
+                if aiCount > 0 {
+                    KeyButton("Ask Claude (\(aiCount))",
+                              help: "Send \(aiCount) clip(s) the on-device pass couldn't settle to Claude. Uses API credits.") {
+                        ClaudeConsent.request(ClaudeSend(
+                            what: "a few frames from the start of \(aiCount) clip\(aiCount == 1 ? "" : "s") and what was said on set as they began") {
+                            store.readSlatesWithAI(b.ids, apiKey: settings.claudeKey() ?? "")
+                        }, pending: $claudeSend)
                     }
-                    .help("Where this film shoots — assign shots and room tone to these")
+                    .disabled(store.isDetectingSlates)
                 }
-                .buttonStyle(.bordered)
-                .labelStyle(DensityLabelStyle(iconOnly: density == .icons))
-            }
-
-            Menu {
-                if density == .compact {
-                    Button("Locations…") { showLocations = true }
-                    Divider()
+                if !b.needsReview.isEmpty {
+                    KeyButton("Next to Check", shortcut: Shortcut("]"), registersShortcut: false) {
+                        logCommands(b).nextUnsure()
+                    }
                 }
-                Button("Sort Clips by Scene/Take") { store.sortProjectBySceneTake(projectID) }
-                    .disabled(b.all.isEmpty)
-                    .help("Drag-outs and copies follow this order")
-                Button("Re-read All Slates") { store.detectSlates(b.ids, force: true) }
-                    .disabled(store.isDetectingSlates || b.videos.isEmpty)
-            } label: {
-                Label("More", systemImage: "ellipsis.circle")
+                if showUpdate {
+                    KeyButton("Update Readings (\(outdated))",
+                              help: "The slate reader has improved. Re-read \(outdated) clip(s) on this Mac; your fixes are kept.") {
+                        store.detectSlates(b.ids)
+                    }
+                }
+                if showRead { ReadFootageButton(ids: b.ids, film: true) }
             }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-            .accessibilityLabel("More actions")
-            .help("More actions")
         }
     }
 
-    /// Counts get their own line so they never crowd out the actions.
-    private func statusLine(_ b: Buckets) -> some View {
+    // MARK: Context line — counts, locations, more
+
+    private func contextBar(_ b: Buckets) -> some View {
         let ng = b.videos.filter(\.isNG).count
         let circled = b.videos.filter { $0.isCircled == true }.count
         let parts: [(Int, String)] = [(b.takes, "take"), (circled, "circled"), (b.inserts, "insert"),
                                       (b.roomTone, "room tone"), (b.needsReview.count, "to check"),
                                       (b.noSlate.count, "no slate"), (ng, "NG"), (b.notRead.count, "not read")]
-        return Text(parts.filter { $0.0 > 0 }
-                        .map { n, word in "\(n) \(word)" + (n != 1 && (word == "take" || word == "insert") ? "s" : "") }
-                        .joined(separator: " · "))
-            .font(.caption.monospacedDigit())
-            .foregroundStyle(Theme.textTertiary)
-            .lineLimit(1)
-            .truncationMode(.tail)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 14).padding(.vertical, 4)
-            .background(Theme.surfaceRaised)
-            .overlay(alignment: .bottom) { Divider().overlay(Theme.stroke) }
+        return ContextBar {
+            Text(parts.filter { $0.0 > 0 }
+                    .map { n, word in "\(n) \(word)" + (n != 1 && (word == "take" || word == "insert") ? "s" : "") }
+                    .joined(separator: " · "))
+                .monospacedDigit()
+                .lineLimit(1)
+                .truncationMode(.tail)
+        } trailing: {
+            Button("Locations") { showLocations = true }
+                .buttonStyle(.quiet)
+                .help("Where this film shoots. Assign shots and room tone to these (⌘L for the selection)")
+                .popover(isPresented: $showLocations, arrowEdge: .bottom) {
+                    LocationsPopover(projectID: projectID).environmentObject(store)
+                }
+            TextMenu(title: "Slates", help: "Sort the film by scene and take, or re-read every slate") {
+                Button("Sort Clips by Scene/Take") { store.sortProjectBySceneTake(projectID) }
+                    .disabled(b.all.isEmpty)
+                Button("Re-read All Slates") { store.detectSlates(b.ids, force: true) }
+                    .disabled(store.isDetectingSlates || b.videos.isEmpty)
+            }
+        }
     }
 
     @ViewBuilder
@@ -281,7 +238,7 @@ struct SlatesView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 14).padding(.vertical, 6)
+            .padding(.horizontal, 16).padding(.vertical, 6)
             .background(Theme.surface)
         }
     }
@@ -296,25 +253,23 @@ struct SlatesView: View {
                 Section {
                     ForEach(b.needsReview) { row($0) }
                 } header: {
-                    sectionHeader("Needs Your Eye", count: b.needsReview.count, icon: "eye",
+                    sectionHeader("Needs Your Eye", count: b.needsReview.count, dot: Theme.warning,
                                   detail: "pick a reading, or ⌘] to step through")
                 }
             }
             ForEach(b.sceneGroups, id: \.scene) { group in
                 Section {
-                    ForEach(group.items) { row($0) }
+                    let locs = Set(group.items.compactMap(\.filmLocation))
+                    ForEach(group.items) { row($0, showLocation: locs.count > 1) }
                 } header: {
                     let ins = group.items.filter(\.isInsert).count
                     let locs = Set(group.items.compactMap(\.filmLocation))
-                    let place = locs.count == 1 ? locs.first : (locs.count > 1 ? "\(locs.count) locations" : nil)
-                    sectionHeader("Scene \(group.scene)", count: group.items.count, icon: "film",
+                    sectionHeader("Scene \(group.scene)", count: group.items.count,
+                                  dot: Color(hex: SceneColor.hex(for: group.scene)) ?? Theme.offline,
                                   detail: ins > 0 ? [(group.items.count - ins, "take"), (ins, "insert")]
                                       .filter { $0.0 > 0 }.map { "\($0.0) \($0.1)\($0.0 == 1 ? "" : "s")" }
                                       .joined(separator: " · ") : nil,
-                                  place: place,
-                                  menu: AnyView(locationMenu(for: Set(group.items.map(\.id)),
-                                                             title: "Set Location for Scene \(group.scene)",
-                                                             current: locs.count == 1 ? locs.first : nil)))
+                                  place: locs.count == 1 ? locs.first : (locs.count > 1 ? "\(locs.count) locations" : nil))
                 }
             }
             ForEach(b.roomToneGroups, id: \.location) { group in
@@ -322,21 +277,21 @@ struct SlatesView: View {
                     ForEach(group.items) { row($0) }
                 } header: {
                     sectionHeader(group.location.map { "Room Tone · \($0)" } ?? "Room Tone · Location not set",
-                                  count: group.items.count, icon: "waveform")
+                                  count: group.items.count, dot: Theme.offline)
                 }
             }
             if !b.noSlate.isEmpty {
                 Section {
                     ForEach(b.noSlate) { row($0) }
                 } header: {
-                    sectionHeader("No Slate", count: b.noSlate.count, icon: "rectangle.slash")
+                    sectionHeader("No Slate", count: b.noSlate.count, dot: Theme.offline)
                 }
             }
             if !b.notRead.isEmpty {
                 Section {
                     ForEach(b.notRead) { row($0) }
                 } header: {
-                    sectionHeader("Not Read Yet", count: b.notRead.count, icon: "clock")
+                    sectionHeader("Not Read Yet", count: b.notRead.count, dot: Theme.offline)
                 }
             }
         }
@@ -355,8 +310,9 @@ struct SlatesView: View {
         }
     }
 
-    private func row(_ item: MediaItem) -> some View {
-        SlateRow(item: item, onEdit: { kind in editing = SlateEditRequest(item: item, kind: kind) })
+    private func row(_ item: MediaItem, showLocation: Bool = false) -> some View {
+        SlateRow(item: item, showLocation: showLocation,
+                 onEdit: { kind in editing = SlateEditRequest(item: item, kind: kind) })
             .onDrag {
                 if !store.selection.contains(item.id) { store.selection = [item.id] }
                 return MediaDrag.itemProvider(for: item)
@@ -428,24 +384,18 @@ struct SlatesView: View {
         }
     }
 
-    private func sectionHeader(_ title: String, count: Int, icon: String, detail: String? = nil,
-                               place: String? = nil, menu: AnyView? = nil) -> some View {
-        HStack(spacing: 8) {
-            Label(title, systemImage: icon).font(.headline).foregroundStyle(Theme.textPrimary)
-            if let detail { Text(detail).font(.caption).foregroundStyle(Theme.textTertiary) }
-            if let place {
-                Label(place, systemImage: "mappin").font(.caption).foregroundStyle(Theme.textSecondary)
-            }
+    private func sectionHeader(_ title: String, count: Int, dot: Color, detail: String? = nil,
+                               place: String? = nil) -> some View {
+        HStack(spacing: 9) {
+            Circle().fill(dot).frame(width: 7, height: 7).accessibilityHidden(true)
+            Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.textPrimary)
+            if let place { Text(place).font(.system(size: 12)).foregroundStyle(Theme.textTertiary) }
+            if let detail { Text(detail).font(.system(size: 12)).foregroundStyle(Theme.textTertiary) }
             Spacer()
-            Text("\(count)").font(.caption).foregroundStyle(Theme.textTertiary)
-            if let menu {
-                Menu { menu } label: { Image(systemName: "mappin.and.ellipse") }
-                    .accessibilityLabel("Set location for \(title)")
-                    .menuStyle(.borderlessButton).fixedSize()
-                    .help("Set the location for every clip in this scene")
-            }
+            Text("\(count)").font(.system(size: 12).monospacedDigit()).foregroundStyle(Theme.textTertiary)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 3)
+        .accessibilityElement(children: .combine)
     }
 
     private func placeholder(icon: String, title: String, detail: String) -> some View {
@@ -471,88 +421,124 @@ struct SlateEditRequest: Identifiable {
 private struct SlateRow: View {
     @EnvironmentObject private var store: LibraryStore
     let item: MediaItem
+    /// Only when the scene spans several locations (otherwise the header says it).
+    var showLocation = false
     let onEdit: (SlateEditSheet.Kind) -> Void
     @State private var thumb: NSImage?
+    @State private var hovering = false
+    @FocusState private var starFocused: Bool
+    @FocusState private var editFocused: Bool
+
+    /// Hover, selection or keyboard focus reveals the row's controls, so a
+    /// keyboard user never lands on something invisible.
+    private var revealed: Bool { hovering || store.selection.contains(item.id) || starFocused || editFocused }
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 14) {
             Group {
                 if let thumb { Image(nsImage: thumb).resizable().scaledToFill() } else { ShimmerView() }
             }
-            .frame(width: 72, height: 48)
+            .frame(width: 64, height: 36)
             .clipShape(RoundedRectangle(cornerRadius: 4))
             .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(title).font(.body.weight(.semibold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 8) {
+                    Text(title)
+                        .font(.system(size: 13, weight: .semibold, design: isCode ? .monospaced : .default))
+                        .foregroundStyle(Theme.textPrimary)
+                        .lineLimit(1)
                     if item.isNG {
-                        Text("NG")
-                            .font(.caption2.weight(.bold))
-                            .padding(.horizontal, 6).padding(.vertical, 1)
-                            .background(Capsule().strokeBorder(Theme.danger))
-                            .foregroundStyle(Theme.danger)
-                            .help("No good — left out of hand-offs")
+                        Text("NG").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.danger)
+                            .help("No good: left out of hand-offs")
                     }
-                    if let size = item.shotSize {
-                        // Neutral: amber is reserved for circled takes and the next step.
-                        Text(size)
-                            .font(.caption2.weight(.bold))
-                            .padding(.horizontal, 6).padding(.vertical, 1)
-                            .background(Capsule().fill(Theme.surfaceRaised))
-                            .overlay(Capsule().strokeBorder(Theme.stroke))
-                            .foregroundStyle(Theme.textPrimary)
-                            .help(ShotSize.longName(size) ?? size)
-                    }
-                    if item.slateOverride != nil, !item.isInsert { chip("Manual", icon: "hand.point.up.left") }
-                    if item.isRoomTone, item.slateOverride == nil { chip("Heard “room tone”", icon: "waveform") }
-                    if !item.isRoomTone, let loc = item.filmLocation { chip(loc, icon: "mappin") }
-                    ForEach(evidence, id: \.self) { chip($0.displayName, icon: $0.symbolName) }
                 }
-                // VoiceOver reads the name, size, location and evidence as one line.
-                .accessibilityElement(children: .combine)
-                if let note = item.roomTone?.note, !note.isEmpty {
-                    Text(note).font(.caption).foregroundStyle(Theme.textSecondary).lineLimit(2)
-                }
-                Text(item.filename).font(.caption).foregroundStyle(Theme.textTertiary).lineLimit(1)
-                if item.slateOverride == nil, item.slate?.status == .needsReview { reviewLine }
-                if item.slateOverride == nil, item.slate?.status == .detected, let note = item.slate?.reviewNote {
-                    Text(note).font(.caption2).foregroundStyle(Theme.textTertiary)
-                }
-                if item.isRoomTone, item.roomTone == nil {
-                    Button("Add location…") { onEdit(.roomTone) }
-                        .buttonStyle(.bordered).controlSize(.mini)
-                }
-                if item.isNoSlate {
-                    Button("Make Insert…") { onEdit(.insert) }
-                        .buttonStyle(.bordered).controlSize(.mini)
-                        .help("File this under a scene as an insert, with your own name")
+                Text(subtitle).font(.system(size: 11.5)).foregroundStyle(Theme.textTertiary).lineLimit(1)
+            }
+            .frame(minWidth: 150, alignment: .leading)
+            .accessibilityElement(children: .combine)
+
+            middle
+
+            Spacer(minLength: 8)
+
+            HStack(spacing: 8) {
+                ForEach(evidence, id: \.help) { ev in
+                    Image(systemName: ev.symbol).help(ev.help).accessibilityLabel(ev.help)
                 }
             }
-            Spacer()
-            if let d = item.formattedDuration {
-                Text(d).font(.caption).foregroundStyle(Theme.textTertiary)
+            .font(.system(size: 12))
+            .foregroundStyle(hovering ? Theme.textTertiary : Theme.offline)
+
+            if let size = item.shotSize {
+                Text(size).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.textSecondary)
+                    .help(ShotSize.longName(size) ?? size)
             }
-            if !item.isRoomTone {
-                Button { store.setKeeper(item.isCircled == true ? .usable : .circled, for: [item.id]) } label: {
-                    Image(systemName: item.isCircled == true ? "star.fill" : "star")
-                        .foregroundStyle(item.isCircled == true ? Theme.accent : Theme.textTertiary)
+            Text(item.formattedDuration ?? "")
+                .font(.system(size: 12).monospacedDigit()).foregroundStyle(Theme.textTertiary)
+                .frame(width: 40, alignment: .trailing)
+
+            // Circled takes keep their star; everything else shows on hover.
+            Group {
+                if !item.isRoomTone {
+                    Button { store.setKeeper(item.isCircled == true ? .usable : .circled, for: [item.id]) } label: {
+                        Image(systemName: item.isCircled == true ? "star.fill" : "star")
+                            .foregroundStyle(item.isCircled == true ? Theme.accent : Theme.textTertiary)
+                    }
+                    .buttonStyle(IconButtonStyle(size: 22))
+                    .focused($starFocused)
+                    .opacity(item.isCircled == true || revealed ? 1 : 0)
+                    .help(item.isCircled == true ? "Circled take. Click to uncircle (⌘K)" : "Circle this take (⌘K)")
+                    .accessibilityLabel(item.isCircled == true ? "Uncircle \(title)" : "Circle \(title)")
+                } else {
+                    Color.clear.frame(width: 22, height: 22)
                 }
-                .buttonStyle(.plain)
-                .help(item.isCircled == true ? "Circled take — click to uncircle (⌘K)" : "Circle this take (⌘K)")
-                .accessibilityLabel(item.isCircled == true ? "Uncircle \(title)" : "Circle \(title)")
             }
             Button { onEdit(item.isRoomTone ? .roomTone : item.isInsert ? .insert : .sceneTake) } label: {
                 Image(systemName: "pencil")
             }
-                .buttonStyle(.plain).foregroundStyle(Theme.textSecondary)
-                .help("Set scene/take, insert, room tone, no slate, and shot size")
-                .accessibilityLabel("Edit \(title)")
+            .buttonStyle(IconButtonStyle(size: 22))
+            .focused($editFocused)
+            .opacity(revealed ? 1 : 0)
+            .help("Edit scene/take, insert, room tone, no slate, shot size (⌘E)")
+            .accessibilityLabel("Edit \(title)")
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 3)
         .opacity(item.isNG ? 0.55 : 1)
         .contentShape(Rectangle())
+        .onHover { hovering = $0 }
         .task(id: item.id) { thumb = await ThumbnailService.shared.thumbnail(for: item) }
+    }
+
+    /// Scene/take codes are measurements: monospaced. Names are not.
+    private var isCode: Bool {
+        guard item.effectiveSceneTake != nil else { return false }
+        switch item.effectiveSlateStatus {
+        case .detected?, .needsReview?: return true
+        default: return false
+        }
+    }
+
+    private var subtitle: String {
+        var parts = [item.filename]
+        if let note = item.roomTone?.note, !note.isEmpty { parts.insert(note, at: 0) }
+        if showLocation, !item.isRoomTone, let loc = item.filmLocation { parts.append(loc) }
+        return parts.joined(separator: " · ")
+    }
+
+    /// What still needs a decision, or a one-click fix. Empty for settled clips.
+    @ViewBuilder
+    private var middle: some View {
+        if item.slateOverride == nil, item.slate?.status == .needsReview {
+            reviewLine
+        } else if item.isRoomTone, item.roomTone == nil {
+            Button("Add location…") { onEdit(.roomTone) }.buttonStyle(.quiet)
+        } else if item.isNoSlate {
+            Button("Make Insert…") { onEdit(.insert) }.buttonStyle(.quiet)
+                .help("File this under a scene as an insert, with your own name")
+        } else if item.slateOverride == nil, item.slate?.status == .detected, let note = item.slate?.reviewNote {
+            Text(note).font(.system(size: 12)).foregroundStyle(Theme.textTertiary).lineLimit(1)
+        }
     }
 
     private var title: String {
@@ -571,18 +557,21 @@ private struct SlateRow: View {
         return item.displayName
     }
 
-    private var evidence: [SlateEvidence] {
-        guard item.slateOverride == nil, let ev = item.slate?.evidence else { return [] }
-        return SlateEvidence.allCases.filter { ev.contains($0) }
+    /// How the name was arrived at, as small icons with tooltips.
+    private var evidence: [(symbol: String, help: String)] {
+        if item.slateOverride != nil, !item.isInsert { return [("pencil", "Named by you")] }
+        if item.isRoomTone { return [("waveform", "Heard “room tone”")] }
+        guard let ev = item.slate?.evidence else { return [] }
+        return SlateEvidence.allCases.filter { ev.contains($0) }.map { ($0.symbolName, $0.displayName) }
     }
 
     /// Both readings side by side, with one-click picks.
     @ViewBuilder
     private var reviewLine: some View {
         let slate = item.slate
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             if let note = slate?.reviewNote {
-                Text(note).font(.caption).foregroundStyle(Theme.warning)
+                Text(note).font(.system(size: 12)).foregroundStyle(Theme.warning).lineLimit(1)
             }
             if let v = slate?.visualReading, let scene = v.scene, v.take != nil,
                v != slate?.audioReading {
@@ -598,21 +587,13 @@ private struct SlateRow: View {
                 // the takes around it) — offer it directly.
                 pick(slate?.preRun != nil ? "Use \(best.label)" : "Confirm \(best.label)", best)
             }
-            Button("Edit…") { onEdit(.sceneTake) }.buttonStyle(.link).font(.caption)
+            Button("Edit…") { onEdit(.sceneTake) }.buttonStyle(.quiet)
         }
     }
 
     private func pick(_ title: String, _ st: SceneTake) -> some View {
         Button(title) { store.setSlateOverride(.sceneTake(st), for: [item.id]) }
-            .buttonStyle(.bordered).controlSize(.mini)
-    }
-
-    private func chip(_ text: String, icon: String) -> some View {
-        Label(text, systemImage: icon)
-            .font(.caption2)
-            .padding(.horizontal, 6).padding(.vertical, 1)
-            .background(Capsule().fill(Theme.surfaceRaised))
-            .foregroundStyle(Theme.textSecondary)
+            .buttonStyle(.quiet)
     }
 }
 
@@ -1037,20 +1018,5 @@ private struct NewLocationSheet: View {
         guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         onSave(name)
         dismiss()
-    }
-}
-
-// MARK: - Adaptive label style
-
-/// Icon-only when space is tight. The title is kept as the control's
-/// accessibility label, and callers give it a tooltip.
-struct DensityLabelStyle: LabelStyle {
-    let iconOnly: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        Group {
-            if iconOnly { Label(configuration).labelStyle(.iconOnly) }
-            else { Label(configuration).labelStyle(.titleAndIcon) }
-        }
     }
 }

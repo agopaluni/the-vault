@@ -1,0 +1,38 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "sf pro text",
+        "createdAt": "2026-11-25T15:45:53.574Z",
+        "reason": "agent: SF Pro is the system font DESIGN.md declares as 'SF Pro (system)'; CSS names it explicitly"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "sf mono",
+        "createdAt": "2026-11-25T15:45:53.591Z",
+        "reason": "agent: DESIGN.md declares 'SF Mono (system monospaced)' for scene/take codes"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/redesign-mockups/index.html"
+        ],
+        "createdAt": "2026-11-25T16:05:26.631Z",
+        "reason": "agent: static proposal mockup imitating native macOS control density (26pt controls, 10pt insets); superseded by the shipped SwiftUI build"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "docs/design/redesign-mockups/index.html"
+        ],
+        "createdAt": "2026-11-25T16:05:26.649Z",
+        "reason": "agent: proposal mockup; the one real failure (shortcut on amber, 3.25:1) was fixed to ~5:1; remaining hits are the intentionally dimmed NG row and disabled-state specimens"
+      }
+    ]
+  }
+}

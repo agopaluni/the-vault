@@ -72,16 +72,28 @@ spacing:
   bar: "14px"
   lg: "16px"
 components:
-  button-primary:
+  key-button-primary:
     backgroundColor: "{colors.tungsten-amber}"
     textColor: "{colors.edit-bay-black}"
-    rounded: "{rounded.control}"
-    padding: "3px 10px"
-  button-bordered:
-    backgroundColor: "{colors.raised-graphite}"
-    textColor: "{colors.text-primary}"
-    rounded: "{rounded.control}"
-    padding: "3px 10px"
+    rounded: "7px"
+    height: "26px"
+    padding: "0 10px"
+  key-button-secondary:
+    backgroundColor: "transparent"
+    textColor: "{colors.text-secondary}"
+    rounded: "7px"
+    height: "26px"
+    padding: "0 10px"
+  tray:
+    backgroundColor: "#141417"
+    rounded: "10px"
+    padding: "3px"
+  page-header:
+    backgroundColor: "{colors.panel-charcoal}"
+    height: "52px"
+  context-bar:
+    backgroundColor: "{colors.edit-bay-black}"
+    height: "38px"
   chip-evidence:
     backgroundColor: "{colors.raised-graphite}"
     textColor: "{colors.text-secondary}"
@@ -114,9 +126,6 @@ components:
     backgroundColor: "{colors.panel-charcoal}"
     rounded: "{rounded.section}"
     padding: "10px"
-  action-bar:
-    backgroundColor: "{colors.raised-graphite}"
-    padding: "8px 14px"
 ---
 
 # Design System: The Vault
@@ -196,11 +205,13 @@ Twelve hues (`scene-01`…`scene-12`) assigned to a scene by a stable hash, so "
 
 ## Layout
 
-A three-column macOS split view: sidebar (220–320pt), content, and an optional 360pt detail panel. The window's minimum is 1040pt, so the content column must work from ~430pt (detail open) upward.
+A macOS split view with a hidden title bar: sidebar (200–300pt, floating on macOS 26), the page, and an optional 360pt detail panel. The window's minimum is 1040pt.
 
-Contextual action bars sit at the top of their content (padding 8×14) and **adapt instead of overflowing**: full labels → icon-only secondary actions → primary actions plus a More menu (`ViewThatFits`). Long counts live on their own status line beneath the bar. Mode pickers fall back from segments to a menu when narrow. The filter bar scrolls horizontally with a trailing fade cue. The Sketch bin (260pt) can be hidden (⌥⌘B).
+**One bar of chrome per page.** Every page starts with a 52pt **page header** (Panel Charcoal, hairline below) that is also the window's drag area: title, navigation (a project's four steps), and that page's buttons in a tray on the right. Under it, at most one 38pt **context line** (Edit-Bay Black) for counts on the left and view controls on the right (search, filters, scope, ⋯). There is no window toolbar and no status bar; progress shows inside the primary button.
 
-Rhythm: 4pt between sketch blocks, 8pt grid gaps and control spacing, 12–16pt panel padding, 14pt bar insets.
+A step hands its buttons to the project header (`.stepActions`), so the header never grows a second row. Notices ("ASG_V60 is disconnected…") are a single bordered line under the bars, said once, never stamped on every item.
+
+Rhythm: 4pt between sketch blocks, 10pt grid gaps, 16pt page insets, 18pt between header groups.
 
 ## Elevation & Depth
 
@@ -216,29 +227,36 @@ Gentle, small radii that read as tool rather than toy: 4pt row thumbnails, 6pt t
 ## Components
 
 ### Buttons
-- **Shape:** native macOS bordered controls, small control size (8pt radius).
-- **Primary:** `.borderedProminent` tinted Tungsten Amber — one per screen at most (Read Footage on Footage/Log, Add to Film, Save for Premiere…). Paid Claude actions are never primary.
-- **Secondary:** `.bordered` on Raised Graphite; collapse to icon-only (tooltip + accessibility label kept) when space is tight.
-- **Icon-only:** always carry a `.help` tooltip and an `accessibilityLabel` naming the action and its object ("Circle 1B T3").
+One vocabulary, defined in `Views/Common/Chrome.swift`:
+- **Key button** (`KeyButton`): a text label with its keyboard shortcut written after it in a dimmer tone ("Read Footage ⌘R", "Save for Premiere Pro… ⇧⌘S"). No icon. 26pt tall, 7pt radius. The shortcut shown is the shortcut registered — or, when a menu command owns the key, shown only so it can be learned.
+- **Primary**: Tungsten Amber fill, Edit-Bay Black label, shortcut at 72% (≈5:1). **One per page, and it is that page's own action**: Add to Film (Footage), Read Footage (Log), New Section (Sketch), Save for … (Hand Off), Add Source (Library). When there's nothing to do, it disappears rather than sitting disabled.
+- **Secondary**: transparent, Text Secondary label; Raised Graphite on hover. Lives beside the primary in a **tray** (recessed #141417 well, 10pt radius, 3pt padding).
+- **Standalone**: Raised Graphite with a hairline, for buttons in content (Reveal in Finder, Add to Sketch).
+- **Quiet**: 12pt text buttons for small in-content actions ("Use slate", "Rename…", "Copy…").
+- **Icon-only**: 26pt, no border, hover plate; always a `.help` tooltip and an accessibility label. ⋯ menus are icon menus.
+- **Focus**: every custom button draws a 2pt Tungsten Amber ring on keyboard focus. Controls revealed on hover also reveal on selection and on focus, so nothing focusable is ever invisible.
+- **Menus**: the page's ⋯ is the project's; a step's own options use a labelled menu ("Slates ▾"), never a second ⋯.
+- **Claude**: any action that sends data asks first and names exactly what is sent (frames, transcripts, script text).
+- Sheets keep native default/cancel buttons.
 
-### Chips
-- **Evidence chips:** Raised Graphite capsule, Text Secondary label + SF Symbol ("Slate", "Audio", "Tail slate", "AI", "Manual").
-- **Shot-size chip:** Raised Graphite capsule with a hairline, Text Primary 11pt bold ("MCU").
-- **NG chip:** Danger outline capsule, Danger bold "NG"; the row dims to 55%.
-- **Location chip:** evidence style with the `mappin` symbol — never an emoji.
+### Metadata
+- **Plain text, not pills.** Counts, filenames, locations and shot sizes are tertiary/secondary text. Capsules are reserved for things that are themselves marks (NG, the quality-flag badge on a frame).
+- **How a clip was read** is a row of small SF Symbols in a quiet grey (slate, audio, tail slate, AI, pencil for "named by you"), each with a tooltip; the inspector has the detail.
+- **NG**: Danger bold "NG" after the name; the row dims to 55%.
 
-### Thumbnails & Badges
-- 6pt radius tiles with a black-scrim badge row; the scene/take badge is a near-white SF Mono pill ("1B T1 · MCU"), the mistake badge is Danger Fill with white text, the circled star sits on a 50% black disc.
+### Thumbnails
+- 16:9 tiles (6pt radius), because footage is 16:9. A soft bottom scrim carries what it is on the left (scene/take in SF Mono, "Room tone", or the time) and the runtime on the right. Only marks that need noticing sit at the top: quality flags (left), NG and the circled star (right). Selection is a 2pt amber ring.
 
 ### Project steps
-- A numbered step bar under the project header: Footage › Log › Sketch › Hand Off (⌘1–⌘4). The current step has an amber number disc and a Raised Graphite plate; each step shows what's waiting in caption text (Warning when it needs attention: "3 to check").
-- The project header is stable — name, type · clips · sources, Read Footage, and a ⋯ menu (Rename, Project Type, Delete, Tag Content with Claude). It never changes shape on selection.
+- Plain tabs in the page header after the project name: Footage, Log, Sketch, Hand Off (⌘1–⌘4). The current tab is Text Primary with a 2pt amber underline on the header's bottom edge; others are Text Tertiary. A tab only gets a label when something needs attention ("3 to check", Warning).
+- The project's ⋯ menu (rename, type, delete, Claude tagging) is the last item in the header.
 
 ### Lists
-- Native `List(selection:)` with the system selection highlight, arrow keys, ⇧/⌘-click and ⌘A. Rows: 72×48 thumbnail (decorative, hidden from VoiceOver), semibold name, filename caption, chips, trailing duration and actions. Selecting one clip opens the detail panel.
+- Native `List(selection:)`. Log rows: 64×36 frame, name (SF Mono for scene/take codes) over the filename, then whatever still needs a decision (review picks as quiet buttons), read-by icons, shot size, runtime. The star shows on hover and stays on circled takes; the pencil shows on hover (⌘E always works).
+- Section headers: a 7pt dot (the scene's colour, Warning for Needs Your Eye, grey otherwise), the title, the location in tertiary, the count trailing.
 
 ### Sketch (signature component)
-- **Section:** Panel Charcoal, 10pt radius, hairline (Tungsten Amber 2pt when selected), header with selection circle, title, scene chips, runtime.
+- **Section:** Panel Charcoal, 10pt radius, hairline (Tungsten Amber 2pt when selected), header with selection circle, the scene in the title weight and its slugline in tertiary beside it, runtime, ⋯. No scene chips: the block stripes carry that.
 - **Block:** Raised Graphite, 6pt radius, a 4pt scene-colour stripe on top, 52pt thumbnail, label + shot size, note or duration; width by clip length (70–560pt) or uniform 130pt. Selected: 2pt Tungsten Amber stroke.
 - **Group:** a named run of shots ("Convo — Maya / Jai OTS") in an amber-tinted (6%) container with a 1pt amber stroke; expanded it holds its blocks, collapsed it is one block with a strip of its shots' scene colours.
 - **Card:** dashed hairline block with text — a placeholder for titles, VO, missing shots.
@@ -250,11 +268,13 @@ Gentle, small radii that read as tool rather than toy: 4pt row thumbnails, 6pt t
 - **Do** use Tungsten Amber (#FFB020) only for the primary action, selection and circled takes.
 - **Do** use Text Tertiary (#9696A0) as the lowest text tone — never Offline Gray for words.
 - **Do** give every icon-only control a tooltip and an accessibility label that names its object.
-- **Do** let action bars step down (labels → icons → More menu) rather than truncate or clip.
+- **Do** put a page's buttons in the header tray with their shortcuts written on them; keep the primary to the page's own action.
 - **Do** honour Reduce Motion (cross-fade instead of slide, still placeholders instead of shimmer) and Increase Contrast (lifted text and hairline tokens).
 - **Do** register every library edit with the window's undo manager.
 
 ### Don't:
+- **Don't** add a second bar of buttons, a status bar, or icons inside text buttons.
+- **Don't** stamp the same notice on every item; say it once.
 - **Don't** add a light appearance or a second accent colour.
 - **Don't** put shadows on panels, cards or blocks.
 - **Don't** use emoji or Unicode glyphs as icons — SF Symbols only.
