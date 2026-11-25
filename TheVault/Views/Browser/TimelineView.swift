@@ -27,7 +27,7 @@ struct TimelineView: View {
             .sorted { store.filter.sortDirection == .ascending ? $0.id < $1.id : $0.id > $1.id }
     }
 
-    private let columns = [GridItem(.adaptive(minimum: 130, maximum: 200), spacing: 8)]
+    private let columns = [GridItem(.adaptive(minimum: 160, maximum: 240), spacing: 10)]
 
     /// Shown when a project is selected so you can flip between the curated
     /// selection and every clip from the project's sources.
@@ -49,14 +49,10 @@ struct TimelineView: View {
                 Spacer()
 
                 if store.projectScope == .sourceMedia, !store.selection.isEmpty {
-                    Button {
+                    KeyButton("Add \(store.selection.count) to Project", role: .primary) {
                         store.addItems(store.selection, toProject: pid)
                         store.clearSelection()
-                    } label: {
-                        Label("Add to Project (\(store.selection.count))",
-                              systemImage: "plus.circle.fill")
                     }
-                    .buttonStyle(.borderedProminent).tint(Theme.accent).controlSize(.small)
                 }
             }
             .padding(.horizontal, 14).padding(.vertical, 8)

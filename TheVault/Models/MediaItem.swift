@@ -111,6 +111,9 @@ struct MediaItem: Identifiable, Codable, Hashable {
     var shotSize: String?
     /// A circled ("keeper") take, picked by the user.
     var isCircled: Bool?
+    /// Dialogue heard and framing seen in this take (on-device), used to line
+    /// the footage up with the script.
+    var footageReading: FootageReading?
     /// Where it was shot — one of the project's Locations (not GPS).
     var filmLocation: String?
 
@@ -216,6 +219,7 @@ extension MediaItem {
 
     var formattedDuration: String? {
         guard let duration, duration > 0 else { return nil }
+        guard duration.isFinite, duration < 1e7 else { return nil }
         let total = Int(duration.rounded())
         let h = total / 3600
         let m = (total % 3600) / 60

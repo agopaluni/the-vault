@@ -38,13 +38,17 @@ struct TheVaultApp: App {
                 }
                 .onChange(of: settings.autoAnalyzeOnImport) { _ in syncAnalysisPreferences() }
                 .onChange(of: settings.highPrecisionMotion) { _ in syncAnalysisPreferences() }
+                .onChange(of: settings.lookUpPlaceNames) { _ in syncAnalysisPreferences() }
         }
-        .windowStyle(.titleBar)
-        .windowToolbarStyle(.unified(showsTitle: false))
-        .commands { VaultCommands(store: store) }
+        // No title bar: each page's header is the top edge (and the drag area),
+        // so the window has one bar of chrome instead of two.
+        .windowStyle(.hiddenTitleBar)
+        .commands {
+            VaultCommands(store: store)
+        }
 
         Settings {
-            SettingsView().environmentObject(settings)
+            SettingsView().environmentObject(settings).environmentObject(store)
         }
     }
 
@@ -53,6 +57,7 @@ struct TheVaultApp: App {
     private func syncAnalysisPreferences() {
         store.autoAnalyzeOnImport = settings.autoAnalyzeOnImport
         store.highPrecisionMotion = settings.highPrecisionMotion
+        store.lookUpPlaceNames = settings.lookUpPlaceNames
     }
 }
 
@@ -69,16 +74,19 @@ struct VaultCommands: Commands {
             Button("Add Source…") { SourcePicker.present(into: store) }
                 .keyboardShortcut("o", modifiers: .command)
         }
-        CommandMenu("View") {
+        // In the system View menu (not a second one). The sidebar item is ours so
+        // its label always matches what the window shows.
+        CommandGroup(replacing: .sidebar) {
+            Button(store.sidebarHidden ? "Show Sidebar" : "Hide Sidebar") { store.sidebarHidden.toggle() }
+                .keyboardShortcut("s", modifiers: [.control, .command])
+                .disabled(store.route != .browser)
+            Divider()
+            Button("Home") { store.route = .home }
+                .keyboardShortcut("h", modifiers: [.command, .shift])
+            Divider()
             ForEach(BrowserViewMode.allCases) { mode in
                 Button(mode.rawValue) { store.viewMode = mode }
             }
-            Divider()
-            // In the Sketch, ⌘A selects every block; elsewhere, every clip shown.
-            Button("Select All") { if let sketch { sketch.selectAll() } else { store.selectAll() } }
-                .keyboardShortcut("a", modifiers: .command)
-            Button("Deselect All") { store.clearSelection() }
-                .keyboardShortcut("a", modifiers: [.command, .shift])
         }
         CommandMenu("Log") {
             Button("Next Clip to Check") { log?.nextUnsure() }
@@ -143,6 +151,12 @@ struct VaultCommands: Commands {
                 .disabled(sketch == nil)
         }
         CommandMenu("Selection") {
+            // In the Sketch, ⌘A selects every block; elsewhere, every clip shown.
+            Button("Select All") { if let sketch { sketch.selectAll() } else { store.selectAll() } }
+                .keyboardShortcut("a", modifiers: .command)
+            Button("Deselect All") { store.clearSelection() }
+                .keyboardShortcut("a", modifiers: [.command, .shift])
+            Divider()
             Button("Reveal in Finder") {
                 NSWorkspace.shared.reveal(store.selectedURLs)
             }.keyboardShortcut("r", modifiers: [.command, .shift])

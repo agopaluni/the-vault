@@ -30,9 +30,4 @@ enum SourcePicker {
         }
     }
 
-    private static func suggestedLabel(for url: URL) -> String {
-        let folder = url.lastPathComponent
-        let type = Source.guessMediaType(for: url)
-        return "\(folder) - \(type.defaultLabel)"
-    }
 }

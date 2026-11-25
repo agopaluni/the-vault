@@ -60,14 +60,6 @@ actor ThumbnailService {
         return image
     }
 
-    /// True if a cached thumbnail already exists (cheap, no generation).
-    func hasCachedThumbnail(for item: MediaItem) -> Bool {
-        let key = cacheKey(for: item) as NSString
-        if memoryCache.object(forKey: key) != nil { return true }
-        let diskURL = cacheDir.appendingPathComponent("\(cacheKey(for: item)).jpg")
-        return fileManager.fileExists(atPath: diskURL.path)
-    }
-
     // MARK: - Generation
 
     private func generatePhotoThumbnail(url: URL) -> NSImage? {
@@ -114,10 +106,4 @@ actor ThumbnailService {
         return digest.map { String(format: "%02x", $0) }.joined()
     }
 
-    /// Clear all cached thumbnails (utility / settings).
-    func clearCache() {
-        memoryCache.removeAllObjects()
-        try? fileManager.removeItem(at: cacheDir)
-        try? fileManager.createDirectory(at: cacheDir, withIntermediateDirectories: true)
-    }
 }

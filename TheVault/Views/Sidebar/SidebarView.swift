@@ -2,9 +2,9 @@
 //  SidebarView.swift
 //  The Vault
 //
-//  Left navigation tree: Library shortcuts, Sources (with hot-plug / availability
-//  state), Projects, and Tags. Selecting a row scopes the browser. Folders can
-//  be dropped here to add new sources.
+//  Left navigation: the Library, your projects, and (collapsed) tags. Sources
+//  live where they're used — in a project's Footage step, or the Library's
+//  Sources menu. Folders dropped here are added to whatever is open.
 //
 
 import SwiftUI
@@ -13,162 +13,118 @@ import UniformTypeIdentifiers
 struct SidebarView: View {
     @EnvironmentObject private var store: LibraryStore
     @State private var showNewProject = false
-    @State private var renamingSource: Source?
-    @State private var renameText = ""
     @State private var projectAction: ProjectAction?
+    @AppStorage("sidebar.tagsExpanded") private var tagsExpanded = false
 
     var body: some View {
         List(selection: Binding(
             get: { store.sidebarSelection },
             set: { store.sidebarSelection = $0 ?? .allMedia })) {
 
-            librarySection
-            sourcesSection
+            Label("Library", systemImage: "photo.stack")
+                .tag(SidebarSelection.allMedia)
             projectsSection
-            tagsSection
+            if !store.tags.isEmpty { tagsSection }
         }
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
         .background(Theme.surface)
-        .safeAreaInset(edge: .bottom) { sidebarFooter }
+        .safeAreaInset(edge: .top, spacing: 0) { topBar }
+        .safeAreaInset(edge: .bottom, spacing: 0) { driveStatus }
+        .ignoresSafeArea(.container, edges: .top)
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             handleFolderDrop(providers); return true
         }
         .sheet(isPresented: $showNewProject) { NewProjectSheet() }
         .projectActions($projectAction)
-        .sheet(item: $renamingSource) { source in
-            RenameSourceSheet(source: source, text: $renameText) { newName in
-                store.renameSource(source.id, to: newName)
-            }
-        }
+    }
+
+    /// Room for the traffic lights and the system's sidebar toggle.
+    private var topBar: some View {
+        Color.clear.frame(height: Theme.headerHeight)
     }
 
     // MARK: Sections
-
-    private var librarySection: some View {
-        Section("Library") {
-            // Library counts exclude footage that lives only inside a project.
-            let library = store.libraryItems
-            row(.allMedia, title: "All Media", symbol: "photo.stack",
-                count: library.count)
-            row(.untagged, title: "Untagged", symbol: "tag.slash",
-                count: library.filter { $0.tagIDs.isEmpty }.count)
-        }
-    }
-
-    private var sourcesSection: some View {
-        Section("Sources") {
-            if store.globalSources.isEmpty {
-                Text("No sources yet")
-                    .font(.caption)
-                    .foregroundStyle(Theme.textTertiary)
-            }
-            // Only browser (non-project) sources appear here; project sources
-            // live inside their project.
-            ForEach(store.globalSources) { source in
-                SourceRow(source: source)
-                    .tag(SidebarSelection.source(source.id))
-                    .contextMenu { sourceContextMenu(source) }
-            }
-        }
-    }
 
     private var projectsSection: some View {
         Section {
             ForEach(store.projects) { project in
                 Label {
                     HStack {
-                        Text(project.name)
+                        Text(project.name).lineLimit(1)
                         Spacer()
                         Text("\(project.itemCount)")
-                            .font(.caption)
+                            .font(.caption.monospacedDigit())
                             .foregroundStyle(Theme.textTertiary)
                     }
                 } icon: {
                     Image(systemName: project.type.symbolName)
-                        .foregroundStyle(Color(hex: project.type.accentHex) ?? Theme.accent)
+                        .foregroundStyle(Theme.textTertiary)
                 }
                 .tag(SidebarSelection.project(project.id))
-                .contextMenu { projectContextMenu(project) }
+                .contextMenu { ProjectMenuItems(project: project, pending: $projectAction) }
             }
         } header: {
             HStack {
                 Text("Projects")
                 Spacer()
-                Button { showNewProject = true } label: {
-                    Image(systemName: "plus")
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Theme.textSecondary)
-                .help("New project")
-                .accessibilityLabel("New Project")
+                Button { showNewProject = true } label: { Image(systemName: "plus") }
+                    .buttonStyle(IconButtonStyle(size: 20))
+                    .help("New Project")
+                    .accessibilityLabel("New Project")
             }
         }
     }
 
     private var tagsSection: some View {
-        Section("Tags") {
-            ForEach(store.tags) { tag in
-                Label {
-                    Text(tag.name)
-                } icon: {
-                    Circle().fill(tag.color).frame(width: 10, height: 10)
-                }
-                .tag(SidebarSelection.tag(tag.id))
-                .contextMenu {
-                    Button("Delete Tag", role: .destructive) { store.deleteTag(tag.id) }
+        Section {
+            DisclosureGroup("Tags", isExpanded: $tagsExpanded) {
+                ForEach(store.tags) { tag in
+                    Label {
+                        Text(tag.name)
+                    } icon: {
+                        Circle().fill(tag.color).frame(width: 8, height: 8)
+                    }
+                    .tag(SidebarSelection.tag(tag.id))
+                    .contextMenu {
+                        Button("Delete Tag", role: .destructive) { store.deleteTag(tag.id) }
+                    }
                 }
             }
+            .foregroundStyle(Theme.textSecondary)
         }
     }
 
-    private var sidebarFooter: some View {
-        // Quiet: amber is saved for each screen's one next step.
-        Button {
-            SourcePicker.present(into: store)
-        } label: {
-            Label(store.currentProjectID == nil ? "Add Source" : "Add Footage to Project",
-                  systemImage: "plus.rectangle.on.folder")
-                .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.bordered)
-        .help(store.currentProjectID == nil ? "Add a folder or card to the library"
-                                            : "Add a folder or card to this project")
-        .padding(10)
-    }
-
-    // MARK: Rows & menus
-
-    private func row(_ selection: SidebarSelection, title: String,
-                     symbol: String, count: Int) -> some View {
-        Label {
-            HStack {
-                Text(title)
-                Spacer()
-                Text("\(count)").font(.caption).foregroundStyle(Theme.textTertiary)
+    /// One quiet line per disconnected drive, so a missing card is never a surprise.
+    @ViewBuilder
+    private var driveStatus: some View {
+        let offline = offlineSources
+        if !offline.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(offline) { source in
+                    HStack(alignment: .firstTextBaseline, spacing: 7) {
+                        Circle().fill(Theme.offline).frame(width: 7, height: 7).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(source.label).lineLimit(1).truncationMode(.middle)
+                            Text("Disconnected").font(.caption2)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                    .help("Plug the drive back in to play or read these clips")
+                }
             }
-        } icon: {
-            Image(systemName: symbol).foregroundStyle(Theme.textSecondary)
-        }
-        .tag(selection)
-    }
-
-    private func sourceContextMenu(_ source: Source) -> some View {
-        Group {
-            Button("Rename…") { renameText = source.label; renamingSource = source }
-            Button("Analyze Footage") { store.analyzeSource(source.id) }
-                .disabled(store.isAnalyzing || !source.isAvailable)
-            Divider()
-            Button("Re-index") { store.reindexSource(source.id) }
-                .disabled(!source.isAvailable)
-            Button("Reveal in Finder") { NSWorkspace.shared.reveal([source.url]) }
-            Divider()
-            Button("Remove Source", role: .destructive) { store.removeSource(source.id) }
+            .font(.caption)
+            .foregroundStyle(Theme.textTertiary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 18).padding(.vertical, 12)
+            .overlay(alignment: .top) { Rectangle().fill(Theme.stroke).frame(height: 1) }
         }
     }
 
-    private func projectContextMenu(_ project: Project) -> some View {
-        ProjectMenuItems(project: project, pending: $projectAction)
+    /// The sources behind what's on screen: this project's, or the library's.
+    private var offlineSources: [Source] {
+        let scope = store.currentProjectID.map { store.sources(ownedBy: $0) } ?? store.globalSources
+        return scope.filter { !$0.isAvailable }
     }
 
     private func handleFolderDrop(_ providers: [NSItemProvider]) {
@@ -181,35 +137,5 @@ struct SidebarView: View {
                 DispatchQueue.main.async { store.addSourcesInContext([url]) }
             }
         }
-    }
-}
-
-/// One source row with availability dot + indexed count.
-private struct SourceRow: View {
-    let source: Source
-
-    var body: some View {
-        Label {
-            HStack(spacing: 6) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(source.label)
-                        .lineLimit(1)
-                        .foregroundStyle(source.isAvailable ? Theme.textPrimary : Theme.textTertiary)
-                    if !source.isAvailable {
-                        Text("Disconnected")
-                            .font(.caption2)
-                            .foregroundStyle(Theme.offline)
-                    }
-                }
-                Spacer()
-                Text("\(source.indexedItemCount)")
-                    .font(.caption)
-                    .foregroundStyle(Theme.textTertiary)
-            }
-        } icon: {
-            Image(systemName: source.mediaType.symbolName)
-                .foregroundStyle(source.isAvailable ? Theme.textSecondary : Theme.offline)
-        }
-        .opacity(source.isAvailable ? 1 : 0.55)
     }
 }

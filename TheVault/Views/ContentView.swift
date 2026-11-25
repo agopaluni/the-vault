@@ -2,9 +2,9 @@
 //  ContentView.swift
 //  The Vault
 //
-//  Top-level three-pane layout: source/project sidebar (left), the media
-//  browser (center, grid/timeline/map), and a sliding detail panel (right).
-//  A toolbar sits on top and a status bar runs along the bottom.
+//  Sidebar (projects, library) | the page (a project's steps, or the library
+//  browser) | an optional detail panel. Each page draws its own header; there
+//  is no window toolbar and no status bar.
 //
 
 import SwiftUI
@@ -26,16 +26,19 @@ struct ContentView: View {
     @EnvironmentObject private var store: LibraryStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.undoManager) private var undoManager
-
+    private var columns: Binding<NavigationSplitViewVisibility> {
+        Binding(get: { store.sidebarHidden ? .detailOnly : .all },
+                set: { store.sidebarHidden = ($0 == .detailOnly) })
+    }
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: columns) {
             SidebarView()
-                .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 320)
+                .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 300)
         } detail: {
             mainArea
         }
+        .environment(\.sidebarCollapsed, store.sidebarHidden)
         .background(Theme.background)
-        .toolbar { VaultToolbar() }
         // Library edits register with this window's undo manager (Edit ▸ Undo).
         .onAppear { store.undoManager = undoManager }
         .onChange(of: undoManager) { store.undoManager = $0 }
@@ -54,45 +57,165 @@ struct ContentView: View {
     }
 
     private var mainArea: some View {
-        ZStack(alignment: .bottom) {
-            HStack(spacing: 0) {
-                VStack(spacing: 0) {
-                    // Projects have their own steps; the library filter is for browsing.
-                    if store.currentProjectID == nil {
-                        FilterBar()
-                        Divider().overlay(Theme.stroke)
-                    }
-                    browserContent
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    Divider().overlay(Theme.stroke)
-                    StatusBar()
-                }
+        HStack(spacing: 0) {
+            page.frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                // Sliding detail panel.
-                if store.detailItemID != nil {
-                    Divider().overlay(Theme.stroke)
-                    DetailPanel()
-                        .frame(width: 360)
-                        // Reduce Motion: cross-fade instead of sliding in.
-                        .transition(reduceMotion ? .opacity : .move(edge: .trailing))
-                }
+            if store.detailItemID != nil {
+                Rectangle().fill(Theme.stroke).frame(width: 1)
+                DetailPanel()
+                    .frame(width: 360)
+                    // Reduce Motion: cross-fade instead of sliding in.
+                    .transition(reduceMotion ? .opacity : .move(edge: .trailing))
             }
-            .animation(.easeOut(duration: reduceMotion ? 0.15 : 0.22), value: store.detailItemID)
         }
+        .animation(.easeOut(duration: reduceMotion ? 0.15 : 0.22), value: store.detailItemID)
         .background(Theme.background)
+        .ignoresSafeArea(.container, edges: .top)
     }
 
     @ViewBuilder
-    private var browserContent: some View {
-        // A project always opens on its own four steps (Footage → Log → Sketch → Hand Off).
+    private var page: some View {
+        // A project opens on its own four steps (Footage → Log → Sketch → Hand Off).
         if case .project(let pid) = store.sidebarSelection {
             ProjectView(projectID: pid).id(pid)
         } else {
-            switch store.viewMode {
-            case .grid:     MediaGridView()
-            case .timeline: TimelineView()
-            case .map:      MapBrowserView()
+            LibraryPage()
+        }
+    }
+}
+
+// MARK: - Library
+
+/// Every clip added outside a project: grid, timeline or map, with filters.
+private struct LibraryPage: View {
+    @EnvironmentObject private var store: LibraryStore
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Color.clear.frame(height: Theme.headerHeight)
+            FilterBar()
+            if !offlineInView.isEmpty {
+                NoticeLine(offlineInView.count == 1
+                           ? "\(offlineInView[0].label) is disconnected. Its clips show without frames until you plug it in."
+                           : "\(offlineInView.count) sources are disconnected (\(offlineInView.map(\.label).joined(separator: ", "))). Their clips show without frames.",
+                           dot: Theme.offline)
+            }
+            if store.isIndexing || store.isAnalyzing { progressLine }
+            Group {
+                switch store.viewMode {
+                case .grid:     MediaGridView()
+                case .timeline: TimelineView()
+                case .map:      MapBrowserView()
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .overlay(alignment: .top) { header }
+    }
+
+    private var header: some View {
+        PageHeader {
+            HStack(spacing: 14) {
+                Text(title).font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.textPrimary).lineLimit(1)
+                scopeMenu
+                Picker("View", selection: $store.viewMode) {
+                    ForEach(BrowserViewMode.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented).labelsHidden().controlSize(.small).fixedSize()
+            }
+        } trailing: {
+            sortMenu
+            Tray {
+                TrayMenu(title: "Analyze", help: "Check footage on this Mac for blur, shake, dark shots and content") {
+                    Button("Analyze Selected (\(store.selection.count))") { store.analyze(store.selection, force: false) }
+                        .disabled(store.selection.isEmpty)
+                    Button("Analyze All Shown") { store.analyze(Set(store.filteredItems.map(\.id)), force: false) }
+                    Divider()
+                    Button("Re-analyze Selected") { store.analyze(store.selection, force: true) }
+                        .disabled(store.selection.isEmpty)
+                }
+                .disabled(store.isAnalyzing)
+                KeyButton("Add Source", shortcut: Shortcut("o"), role: .primary, registersShortcut: false,
+                          help: "Add a folder or card to the library (⌘O)") {
+                    SourcePicker.present(into: store)
+                }
             }
         }
+    }
+
+    /// Disconnected library sources whose clips are on screen.
+    private var offlineInView: [Source] {
+        let offline = store.globalSources.filter { !$0.isAvailable }
+        if case .source(let id) = store.sidebarSelection { return offline.filter { $0.id == id } }
+        return offline
+    }
+
+    private var title: String {
+        switch store.sidebarSelection {
+        case .untagged: return "Untagged"
+        case .source(let id): return store.source(id)?.label ?? "Library"
+        case .tag(let id): return store.tag(id)?.name ?? "Library"
+        default: return "Library"
+        }
+    }
+
+    /// Library sources live here, not in the sidebar.
+    private var scopeMenu: some View {
+        Menu {
+            Button("All Media") { store.sidebarSelection = .allMedia }
+            Button("Untagged") { store.sidebarSelection = .untagged }
+            if !store.globalSources.isEmpty {
+                Divider()
+                ForEach(store.globalSources) { source in
+                    Menu(source.isAvailable ? source.label : "\(source.label) (disconnected)") {
+                        Button("Show Clips") { store.sidebarSelection = .source(source.id) }
+                        Button("Reveal in Finder") { NSWorkspace.shared.reveal([source.url]) }
+                        Button("Re-index") { store.reindexSource(source.id) }.disabled(!source.isAvailable)
+                        Divider()
+                        Button("Remove Source", role: .destructive) { store.removeSource(source.id) }
+                    }
+                }
+            }
+        } label: {
+            Text("Sources").font(.system(size: 12, weight: .medium))
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .foregroundStyle(Theme.textSecondary)
+        .help("Show all media, untagged clips, or one source")
+    }
+
+    private var sortMenu: some View {
+        IconMenu(systemImage: "arrow.up.arrow.down", label: "Sort: \(store.filter.sortKey.rawValue)") {
+            ForEach(SortKey.allCases) { key in
+                Button {
+                    if store.filter.sortKey == key {
+                        store.filter.sortDirection = store.filter.sortDirection.toggled
+                    } else {
+                        store.filter.sortKey = key
+                    }
+                } label: {
+                    if store.filter.sortKey == key {
+                        Label(key.rawValue, systemImage: store.filter.sortDirection.symbolName)
+                    } else {
+                        Text(key.rawValue)
+                    }
+                }
+            }
+        }
+    }
+
+    private var progressLine: some View {
+        HStack(spacing: 8) {
+            ProgressView(value: store.isIndexing ? store.indexingProgress : store.analysisProgress)
+                .frame(width: 120)
+            Text(store.isIndexing ? store.indexingStatusText : store.analysisStatusText)
+                .lineLimit(1)
+        }
+        .font(.caption).foregroundStyle(Theme.textSecondary)
+        .padding(.horizontal, 16).padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.surface)
     }
 }

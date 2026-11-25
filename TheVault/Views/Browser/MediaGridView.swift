@@ -77,15 +77,11 @@ struct EmptyBrowserState: View {
                 .font(.title3)
                 .foregroundStyle(Theme.textSecondary)
             if store.sources.isEmpty {
-                Button {
+                KeyButton("Add Source…", shortcut: Shortcut("o"), role: .standalone, registersShortcut: false) {
                     SourcePicker.present(into: store)
-                } label: {
-                    Label("Add a Source Folder", systemImage: "plus")
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.accent)
             } else if store.filter.activeCriteriaCount > 0 {
-                Button("Clear Filters") { store.filter.reset() }
+                Button("Clear Filters") { store.filter.reset() }.buttonStyle(.quiet)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

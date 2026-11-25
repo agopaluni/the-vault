@@ -203,7 +203,7 @@ enum SlateDetector {
     // MARK: - Audio → text (on-device speech only)
 
     /// A recognizer that is authorized and able to run on this Mac, or nil.
-    private struct SpeechContext {
+    struct SpeechContext {
         let recognizer: SFSpeechRecognizer
 
         static func make() -> SpeechContext? {
@@ -276,7 +276,7 @@ enum SlateDetector {
 
     /// Recognize one short stretch of audio. Partial results are kept across
     /// the recognizer's post-pause resets so no phrase is dropped.
-    private static func recognize(_ raw: [Float], speech: SpeechContext) -> String {
+    static func recognize(_ raw: [Float], speech: SpeechContext, contextualStrings: [String]? = nil) -> String {
         guard raw.count > Int(T.sampleRate * 0.25),
               let buffer = pcmBuffer(AudioSignal.prepareForSpeech(raw))
         else { return "" }
@@ -284,7 +284,7 @@ enum SlateDetector {
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.requiresOnDeviceRecognition = true      // never send audio off the Mac
         request.shouldReportPartialResults = true
-        request.contextualStrings = ["scene", "take", "marker", "mark it", "tail slate", "room tone",
+        request.contextualStrings = contextualStrings ?? ["scene", "take", "marker", "mark it", "tail slate", "room tone",
                                     "alpha", "bravo", "charlie", "delta", "echo", "foxtrot",
                                     "golf", "hotel", "juliet", "kilo", "lima", "mike",
                                     "november", "papa", "romeo", "sierra", "tango", "victor"]
@@ -334,7 +334,7 @@ enum SlateDetector {
     }
 
     /// Decode a window of ALL audio tracks, mixed to 16 kHz mono floats.
-    private static func readMono(asset: AVURLAsset, start: Double, seconds: Double) -> [Float]? {
+    static func readMono(asset: AVURLAsset, start: Double, seconds: Double) -> [Float]? {
         let tracks = asset.tracks(withMediaType: .audio)
         guard !tracks.isEmpty, seconds > 0, let reader = try? AVAssetReader(asset: asset) else { return nil }
         let settings: [String: Any] = [

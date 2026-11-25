@@ -68,12 +68,4 @@ extension Color {
         self.init(.sRGB, red: r, green: g, blue: b, opacity: a)
     }
 
-    /// Hex string (without alpha) for persistence.
-    var hexString: String {
-        let ns = NSColor(self).usingColorSpace(.sRGB) ?? NSColor.gray
-        let r = Int((ns.redComponent * 255).rounded())
-        let g = Int((ns.greenComponent * 255).rounded())
-        let b = Int((ns.blueComponent * 255).rounded())
-        return String(format: "#%02X%02X%02X", r, g, b)
-    }
 }

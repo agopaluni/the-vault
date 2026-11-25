@@ -32,10 +32,27 @@ enum KeychainStore {
         if updateStatus == errSecItemNotFound {
             var addQuery = query
             addQuery[kSecValueData as String] = data
-            addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+            addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
             return SecItemAdd(addQuery as CFDictionary, nil) == errSecSuccess
         }
         return false
+    }
+
+    /// Whether a secret is stored for `account`, WITHOUT reading its value.
+    /// Attribute-only lookups don't need the item's access-control approval,
+    /// so this never triggers the "wants to use your confidential information"
+    /// password prompt. Use it for UI state; call `get` only when the secret is
+    /// actually needed (e.g. to make an API call).
+    static func exists(account: String) -> Bool {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnAttributes as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: AnyObject?
+        return SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess
     }
 
     static func get(account: String) -> String? {

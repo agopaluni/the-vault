@@ -25,6 +25,9 @@ struct HomeView: View {
             }
         }
         .sheet(isPresented: $showNewProject) { NewProjectSheet() }
+        // An (invisible) toolbar region, so the traffic lights sit where they do
+        // on every other page instead of in the window's corner.
+        .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) } }
     }
 
     private var menu: some View {

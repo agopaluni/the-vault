@@ -79,10 +79,14 @@ enum MetadataExtractor {
 
         // GPS
         if let gps = props[kCGImagePropertyGPSDictionary] as? [CFString: Any] {
-            item.latitude = signedCoordinate(gps[kCGImagePropertyGPSLatitude],
-                                             ref: gps[kCGImagePropertyGPSLatitudeRef], negativeRef: "S")
-            item.longitude = signedCoordinate(gps[kCGImagePropertyGPSLongitude],
-                                              ref: gps[kCGImagePropertyGPSLongitudeRef], negativeRef: "W")
+            let lat = signedCoordinate(gps[kCGImagePropertyGPSLatitude],
+                                       ref: gps[kCGImagePropertyGPSLatitudeRef], negativeRef: "S")
+            let lon = signedCoordinate(gps[kCGImagePropertyGPSLongitude],
+                                       ref: gps[kCGImagePropertyGPSLongitudeRef], negativeRef: "W")
+            if let lat, let lon, Self.validCoordinate(lat, lon) {
+                item.latitude = lat
+                item.longitude = lon
+            }
         }
 
         item.codec = format   // for stills, format is the most meaningful "codec"
@@ -116,8 +120,8 @@ enum MetadataExtractor {
 
         if let track = asset.tracks(withMediaType: .video).first {
             let size = track.naturalSize.applying(track.preferredTransform)
-            item.pixelWidth = Int(abs(size.width))
-            item.pixelHeight = Int(abs(size.height))
+            item.pixelWidth = size.width.isFinite ? Int(min(abs(size.width), 100_000)) : 0
+            item.pixelHeight = size.height.isFinite ? Int(min(abs(size.height), 100_000)) : 0
             item.orientation = Orientation.from(width: item.pixelWidth, height: item.pixelHeight)
             item.frameRate = Double(track.nominalFrameRate)
             item.codec = codecName(for: track)
@@ -125,7 +129,7 @@ enum MetadataExtractor {
 
         // GPS via ISO6709 common metadata (e.g. "+34.0522-118.2437/").
         for meta in asset.commonMetadata where meta.commonKey == .commonKeyLocation {
-            if let iso = meta.stringValue, let coord = parseISO6709(iso) {
+            if let iso = meta.stringValue, let coord = parseISO6709(iso), Self.validCoordinate(coord.lat, coord.lon) {
                 item.latitude = coord.lat
                 item.longitude = coord.lon
             }
@@ -150,10 +154,16 @@ enum MetadataExtractor {
         return fourCCString(code)
     }
 
+    /// Files are untrusted: out-of-range or non-finite GPS makes MapKit throw.
+    static func validCoordinate(_ lat: Double, _ lon: Double) -> Bool {
+        lat.isFinite && lon.isFinite && abs(lat) <= 90 && abs(lon) <= 180 && !(lat == 0 && lon == 0)
+    }
+
     private static func fourCCString(_ code: FourCharCode) -> String {
+        // truncatingIfNeeded: bytes ≥ 0x80 (any crafted file) would otherwise trap.
         let bytes: [CChar] = [
-            CChar((code >> 24) & 0xFF), CChar((code >> 16) & 0xFF),
-            CChar((code >> 8) & 0xFF), CChar(code & 0xFF), 0
+            CChar(truncatingIfNeeded: code >> 24), CChar(truncatingIfNeeded: code >> 16),
+            CChar(truncatingIfNeeded: code >> 8), CChar(truncatingIfNeeded: code), 0
         ]
         let raw = String(cString: bytes).trimmingCharacters(in: .whitespaces)
         // Map common codes to friendly names.

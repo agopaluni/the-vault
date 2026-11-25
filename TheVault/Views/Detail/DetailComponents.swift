@@ -100,7 +100,9 @@ struct TagEditor: View {
                     .textFieldStyle(.roundedBorder)
                     .onSubmit(createTag)
                 Button(action: createTag) { Image(systemName: "plus") }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.icon)
+                    .help("Create tag")
+                    .accessibilityLabel("Create tag")
                     .disabled(newTagName.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }

@@ -27,6 +27,7 @@ struct SketchView: View {
     @State private var proportional = true
     @State private var zoom: Double = 6           // points per second of footage
     @State private var showBuild = false
+    @State private var showStructure = false
     @State private var editingNote: BlockEdit?
     @State private var renamingSection: UUID?
     @State private var sectionTitle = ""
@@ -41,22 +42,24 @@ struct SketchView: View {
                 SketchBin(projectID: projectID, onAdd: { ids in
                     edit { store.insertSketchClips(projectID, ids, into: selectedSectionID) }
                 })
-                .frame(width: 260)
-                Divider().overlay(Theme.stroke)
+                .frame(width: 248)
+                Rectangle().fill(Theme.stroke).frame(width: 1)
             }
             VStack(spacing: 0) {
-                toolbar
+                contextBar
                 if let msg = store.exportResult {
-                    Label(msg, systemImage: "checkmark.circle").font(.caption).foregroundStyle(Theme.online)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 14).padding(.vertical, 6).background(Theme.surface)
+                    NoticeLine(msg, tone: msg.hasPrefix("Couldn't") ? Theme.danger : Theme.online)
                 }
                 if sketch.sections.isEmpty { emptyState } else { canvas }
             }
         }
         .background(Theme.background)
+        .stepActions { actions }
         // Sketch ▸ menu-bar commands (with their shortcuts) act on this sketch.
         .focusedSceneValue(\.sketchCommands, commands)
+        .sheet(isPresented: $showStructure) {
+            StructureSheet(projectID: projectID).environmentObject(store)
+        }
         .sheet(isPresented: $showBuild) {
             BuildFromScenesSheet(hasSketch: !sketch.isEmpty) { fill, inserts, replace in
                 edit { store.buildSketchFromScenes(projectID, fill: fill, includeInserts: inserts, replace: replace) }
@@ -172,116 +175,57 @@ struct SketchView: View {
         }
     }
 
-    // MARK: Toolbar — adapts to the column instead of overflowing
+    // MARK: Header buttons — the step's own action is a new section
 
-    private var toolbar: some View {
-        ViewThatFits(in: .horizontal) {
-            toolbarBar(iconOnly: false, compact: false)
-            toolbarBar(iconOnly: true, compact: false)
-            toolbarBar(iconOnly: true, compact: true)
+    private var actions: some View {
+        Tray {
+            TrayMenu(title: "Add", help: "Build sections from the script or the scenes, or add a card") {
+                Button("Structure from Script…") { showStructure = true }
+                Button("Split into Scenes…") { showBuild = true }
+                Divider()
+                Button("Card") { edit { store.addSketchCard(projectID, text: "Card", into: selectedSectionID) } }
+            }
+            KeyButton("New Section", shortcut: Shortcut("n", [.command, .shift]), role: .primary,
+                      registersShortcut: false, help: "Add a section at the top of the sketch (⇧⌘N)") {
+                addSectionAtTop()
+            }
         }
-        .controlSize(.small)
-        .buttonStyle(.bordered)
-        .padding(.horizontal, 14).padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.surfaceRaised)
-        .overlay(alignment: .bottom) { Divider().overlay(Theme.stroke) }
     }
 
-    private func toolbarBar(iconOnly: Bool, compact: Bool) -> some View {
+    // MARK: Context line — bin, length, more
+
+    private var contextBar: some View {
         let all = sketch.blocks
-        return HStack(spacing: 8) {
-            Button { showBin.toggle() } label: {
-                Label(showBin ? "Hide Bin" : "Show Bin", systemImage: "sidebar.left")
+        return ContextBar {
+            Button { showBin.toggle() } label: { Image(systemName: "sidebar.left") }
+                .buttonStyle(IconButtonStyle(size: 24))
+                .help(showBin ? "Hide the clip bin (⌥⌘B)" : "Show the clip bin (⌥⌘B)")
+                .accessibilityLabel(showBin ? "Hide Bin" : "Show Bin")
+            Text("\(all.count) shot\(all.count == 1 ? "" : "s") · \(LibraryStore.timecode(store.sketchRuntime(all)))")
+                .monospacedDigit().lineLimit(1)
+        } trailing: {
+            Picker("Block width", selection: $proportional) {
+                Text("Even").tag(false)
+                Text("By Length").tag(true)
             }
-            .labelStyle(.iconOnly)
-            .help(showBin ? "Hide the clip bin (⌥⌘B)" : "Show the clip bin (⌥⌘B)")
-
-            Button { showBuild = true } label: { Label("Split into Scenes…", systemImage: "rectangle.split.3x1") }
-                .labelStyle(DensityLabelStyle(iconOnly: iconOnly))
-                .help("One section per scene, filled with circled takes (or the latest take)")
-            if compact {
-                Menu {
-                    Button("New Section") { addSectionAtTop() }
-                    Button("Add Card") { edit { store.addSketchCard(projectID, text: "Card", into: selectedSectionID) } }
-                } label: { Label("Add", systemImage: "plus") }
-                .fixedSize()
-                .help("Add a section or a card")
-            } else {
-                Button { addSectionAtTop() } label: { Label("Section", systemImage: "plus.rectangle") }
-                    .labelStyle(DensityLabelStyle(iconOnly: iconOnly))
-                    .help("Add a section at the top of the sketch (⇧⌘N)")
-                Button { edit { store.addSketchCard(projectID, text: "Card", into: selectedSectionID) } } label: {
-                    Label("Card", systemImage: "text.rectangle")
-                }
-                .labelStyle(DensityLabelStyle(iconOnly: iconOnly))
-                .help("A placeholder block: title, VO, or a shot you still need (⌥⌘N)")
+            .pickerStyle(.segmented).labelsHidden().controlSize(.small).fixedSize()
+            .help("Size blocks by clip length, or make them all the same width")
+            if proportional {
+                Slider(value: $zoom, in: 1...20).frame(width: 80).controlSize(.mini)
+                    .help("Zoom")
+                    .accessibilityLabel("Block zoom")
             }
-
-            Spacer(minLength: 12)
-
-            Text(compact ? LibraryStore.timecode(store.sketchRuntime(all))
-                         : "\(all.count) blocks · \(LibraryStore.timecode(store.sketchRuntime(all)))")
-                .font(.caption.monospacedDigit()).foregroundStyle(Theme.textTertiary)
-                .lineLimit(1)
-
-            if !compact {
-                Toggle("By length", isOn: $proportional).toggleStyle(.switch).controlSize(.mini)
-                    .help("Size blocks by clip length, or make them all the same width")
-                if proportional && !iconOnly {
-                    Slider(value: $zoom, in: 1...20).frame(width: 80).controlSize(.mini)
-                        .help("Zoom")
-                        .accessibilityLabel("Block zoom")
-                }
-            }
-
-            handOffMenu(compact: compact)
-        }
-    }
-
-    private func handOffMenu(compact: Bool) -> some View {
-        HStack(spacing: 6) {
-            // Drag this onto an NLE bin/timeline: every clip, in sketch order.
-            // A grab handle, not a button: filled, with a grip, so it reads as draggable.
-            Label(compact ? "Drag" : "Drag to Editor", systemImage: "line.3.horizontal")
-                .font(.caption.weight(.medium))
-                .lineLimit(1)
-                .fixedSize()
-                .padding(.horizontal, 8).padding(.vertical, 4)
-                .background(RoundedRectangle(cornerRadius: 5).fill(Theme.surfaceRaised))
-                .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.stroke))
-                .foregroundStyle(sketch.clipOrder.isEmpty ? Theme.textTertiary : Theme.textPrimary)
-                .onHover { inside in
-                    (inside && !sketch.clipOrder.isEmpty ? NSCursor.openHand : NSCursor.arrow).set()
-                }
-                .fileDragHandle { orderedURLs() }
-                .help("Drag the sketch's clips into your editor in sketch order")
-                .accessibilityLabel("Drag the sketch's clips to another app")
-
-            Menu {
-                if compact {
-                    Toggle("Size Blocks by Length", isOn: $proportional)
-                    Divider()
-                }
+            TextMenu(title: "Sketch", help: "Copy clips in order, export the shot list, or clear the sketch") {
                 Button("Copy Clips in Sketch Order…") { chooseFolder() }
-                    .disabled(store.isExporting)
+                    .disabled(store.isExporting || sketch.isEmpty)
                 Button("Export Shot List (CSV)…") { saveShotList() }
+                    .disabled(sketch.isEmpty)
                 Divider()
                 // Undoable (⌘Z), so no confirmation needed.
                 Button("Clear Sketch", role: .destructive) { edit { store.clearSketch(projectID) } }
-            } label: { Label("More", systemImage: "ellipsis.circle") }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-            .disabled(sketch.isEmpty)
-            .accessibilityLabel("More sketch actions")
-            .help("Copy in order, shot list, clear the sketch — the XML for your editor is in Hand Off (⌘4)")
+                    .disabled(sketch.isEmpty)
+            }
         }
-    }
-
-    /// Unique files in first-appearance order (an editor can't take one file twice).
-    private func orderedURLs() -> [URL] {
-        var seen = Set<UUID>()
-        return sketch.clipOrder.filter { seen.insert($0).inserted }.compactMap { store.item($0)?.url }
     }
 
     private func chooseFolder() {
@@ -312,16 +256,16 @@ struct SketchView: View {
 
     private var emptyState: some View {
         VStack(spacing: 12) {
-            Image(systemName: "rectangle.split.3x1").font(.system(size: 40)).foregroundStyle(Theme.textTertiary)
-            Text("Sketch your cut").foregroundStyle(Theme.textSecondary)
-            Text("Drag clips in from the left, or split into scenes to start with each scene's best take. "
-                 + "Then drag blocks into any order — interlace scenes, reuse a take, add cards for what's missing.")
+            Text("Sketch your cut").font(.headline).foregroundStyle(Theme.textSecondary)
+            Text("Start from your script — The Vault lines the footage up with it and suggests the order, "
+                 + "interlacing coverage in conversations. Or split into scenes, or drag clips in from the left.")
                 .font(.caption).foregroundStyle(Theme.textTertiary)
                 .multilineTextAlignment(.center).frame(maxWidth: 420)
-            HStack {
-                Button("Split into Scenes…") { showBuild = true }.buttonStyle(.borderedProminent).tint(Theme.accent)
-                Button("Empty Section") { addSectionAtTop() }.buttonStyle(.bordered)
+            HStack(spacing: 8) {
+                KeyButton("Structure from Script…", role: .standalone) { showStructure = true }
+                KeyButton("Split into Scenes…", role: .standalone) { showBuild = true }
             }
+            .padding(.top, 4)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onDrop(of: [.text], isTargeted: nil) { providers in
@@ -395,10 +339,10 @@ struct SketchView: View {
             Spacer()
             Button("Clear") { selectedSections = [] }
         }
-        .buttonStyle(.bordered).controlSize(.small)
-        .padding(.horizontal, 14).padding(.vertical, 6)
-        .background(Theme.accent.opacity(0.12))
-        .overlay(alignment: .bottom) { Divider().overlay(Theme.stroke) }
+        .buttonStyle(.quiet)
+        .padding(.horizontal, 16).padding(.vertical, 6)
+        .background(Theme.accent.opacity(0.08))
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.stroke).frame(height: 1) }
     }
 
     private func sectionView(_ section: SketchSection, index: Int) -> some View {
@@ -422,14 +366,14 @@ struct SketchView: View {
                             renamingSection = nil
                         }
                 } else {
-                    Text(section.title).font(.headline).foregroundStyle(Theme.textPrimary)
+                    sectionTitleView(section.title)
                         .onTapGesture(count: 2) { sectionTitle = section.title; renamingSection = section.id }
                 }
-                sceneStrip(section)
-                Text("\(section.blocks.count) · \(LibraryStore.timecode(store.sketchRuntime(section.blocks)))")
-                    .font(.caption.monospacedDigit()).foregroundStyle(Theme.textTertiary)
                 Spacer()
-                Menu {
+                Text(LibraryStore.timecode(store.sketchRuntime(section.blocks)))
+                    .font(.system(size: 12).monospacedDigit()).foregroundStyle(Theme.textTertiary)
+                    .help("\(section.blocks.count) shot\(section.blocks.count == 1 ? "" : "s")")
+                IconMenu(systemImage: "ellipsis", label: "\(section.title) options") {
                     Button("Rename…") { sectionTitle = section.title; renamingSection = section.id }
                     Button("Add Card") { edit { store.addSketchCard(projectID, text: "Card", into: section.id) } }
                     Button("Add Section Below") { edit { store.addSketchSection(projectID, after: section.id) } }
@@ -443,9 +387,7 @@ struct SketchView: View {
                     Button("Delete Section", role: .destructive) {
                         edit { store.deleteSketchSection(projectID, section.id) }
                     }
-                } label: { Image(systemName: "ellipsis.circle") }
-                .menuStyle(.borderlessButton).fixedSize()
-                .accessibilityLabel("\(section.title) options")
+                }
             }
 
             ScrollView(.horizontal, showsIndicators: true) {
@@ -468,18 +410,15 @@ struct SketchView: View {
                                                                  lineWidth: isSelected ? 2 : 1))
     }
 
-    /// Coloured dots for the scenes this section draws from (shows interlacing).
-    private func sceneStrip(_ section: SketchSection) -> some View {
-        var scenes: [String] = []
-        for b in section.blocks {
-            if let id = b.itemID, let sc = store.item(id)?.effectiveScene, !scenes.contains(sc) { scenes.append(sc) }
-        }
-        return HStack(spacing: 4) {
-            ForEach(scenes.prefix(8), id: \.self) { sc in
-                Text(sc).font(.caption2.weight(.bold))
-                    .padding(.horizontal, 5).padding(.vertical, 1)
-                    .background(Capsule().fill((Color(hex: SceneColor.hex(for: sc)) ?? Theme.accent).opacity(0.85)))
-                    .foregroundStyle(.black)
+    /// "Scene 1 — INT. APARTMENT - NIGHT": the scene in the title weight, the
+    /// slugline quieter beside it.
+    private func sectionTitleView(_ title: String) -> some View {
+        let parts = title.components(separatedBy: " — ")
+        return HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(parts[0]).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.textPrimary)
+            if parts.count > 1 {
+                Text(parts.dropFirst().joined(separator: " — "))
+                    .font(.system(size: 11.5)).foregroundStyle(Theme.textTertiary).lineLimit(1)
             }
         }
     }
@@ -960,42 +899,70 @@ private struct SketchBin: View {
                 Text(selection.isEmpty ? "Drag clips into the sketch" : "\(selection.count) selected")
                     .font(.caption).foregroundStyle(Theme.textTertiary)
                 Spacer()
-                Button("Add") { onAdd(ordered.filter(selection.contains)); selection = [] }
-                    .buttonStyle(.borderedProminent).tint(Theme.accent).controlSize(.small)
-                    .disabled(selection.isEmpty)
+                if !selection.isEmpty {
+                    KeyButton("Add to Sketch", shortcut: Shortcut(.return, []), role: .standalone,
+                              registersShortcut: false) {
+                        onAdd(ordered.filter(selection.contains)); selection = []
+                    }
+                }
             }
-            .padding(10)
-            .background(Theme.surfaceRaised)
+            .padding(.horizontal, 12).frame(height: 44)
+            .overlay(alignment: .top) { Rectangle().fill(Theme.stroke).frame(height: 1) }
         }
-        .background(Theme.surface)
+        .background(Theme.background)
     }
 
+    private var activeFilters: [String] {
+        [sceneFilter.isEmpty ? nil : "Scene \(sceneFilter)", sizeFilter.isEmpty ? nil : sizeFilter,
+         locationFilter.isEmpty ? nil : locationFilter, circledOnly ? "Circled" : nil].compactMap { $0 }
+    }
+
+    /// One search field; scene, size, location and circled live behind its filter button.
     private var filters: some View {
         VStack(alignment: .leading, spacing: 6) {
-            TextField("Search clips", text: $search).textFieldStyle(.roundedBorder)
             HStack(spacing: 6) {
-                Picker("Scene", selection: $sceneFilter) {
-                    Text("All scenes").tag("")
-                    ForEach(store.scenes(in: projectID), id: \.self) { Text("Scene \($0)").tag($0) }
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
+                    TextField("Find a take", text: $search).textFieldStyle(.plain).font(.system(size: 12))
                 }
-                .labelsHidden()
-                Picker("Shot size", selection: $sizeFilter) {
-                    Text("All sizes").tag("")
-                    ForEach(store.shotSizes(for: projectID), id: \.self) { Text($0).tag($0) }
+                .padding(.horizontal, 8).frame(height: 26)
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.well))
+                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Theme.wellStroke))
+
+                IconMenu(systemImage: activeFilters.isEmpty
+                         ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill",
+                         label: "Filter clips") {
+                    Toggle("Circled Takes Only", isOn: $circledOnly)
+                    Divider()
+                    Picker("Scene", selection: $sceneFilter) {
+                        Text("All Scenes").tag("")
+                        ForEach(store.scenes(in: projectID), id: \.self) { Text("Scene \($0)").tag($0) }
+                    }
+                    Picker("Shot Size", selection: $sizeFilter) {
+                        Text("All Sizes").tag("")
+                        ForEach(store.shotSizes(for: projectID), id: \.self) { Text($0).tag($0) }
+                    }
+                    if !store.locations(for: projectID).isEmpty {
+                        Picker("Location", selection: $locationFilter) {
+                            Text("All Locations").tag("")
+                            ForEach(store.locations(for: projectID), id: \.self) { Text($0).tag($0) }
+                        }
+                    }
                 }
-                .labelsHidden()
             }
-            if !store.locations(for: projectID).isEmpty {
-                Picker("Location", selection: $locationFilter) {
-                    Text("All locations").tag("")
-                    ForEach(store.locations(for: projectID), id: \.self) { Label($0, systemImage: "mappin").tag($0) }
+            if !activeFilters.isEmpty {
+                HStack(spacing: 6) {
+                    Text(activeFilters.joined(separator: " · ")).font(.caption).foregroundStyle(Theme.textSecondary)
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    Button("Clear") {
+                        circledOnly = false; sceneFilter = ""; sizeFilter = ""; locationFilter = ""
+                    }
+                    .buttonStyle(.quiet)
                 }
-                .labelsHidden()
             }
-            Toggle("Circled takes only", isOn: $circledOnly).toggleStyle(.checkbox).font(.caption)
         }
-        .padding(10)
-        .background(Theme.surfaceRaised)
+        .padding(.horizontal, 10).padding(.vertical, 8)
     }
 
     private func binRow(_ item: MediaItem, used: Int, ordered: [UUID]) -> some View {
@@ -1014,7 +981,12 @@ private struct SketchBin: View {
             }
             Spacer(minLength: 0)
             if used > 0 {
-                Text(used > 1 ? "×\(used)" : "in sketch").font(.caption2).foregroundStyle(Theme.online)
+                HStack(spacing: 3) {
+                    Circle().fill(Theme.online).frame(width: 6, height: 6)
+                    if used > 1 { Text("×\(used)").font(.caption2.monospacedDigit()).foregroundStyle(Theme.online) }
+                }
+                .help(used > 1 ? "In the sketch \(used) times" : "In the sketch")
+                .accessibilityLabel(used > 1 ? "In the sketch \(used) times" : "In the sketch")
             }
             Button {
                 store.setCircled(item.isCircled != true, for: [item.id])
@@ -1022,7 +994,7 @@ private struct SketchBin: View {
                 Image(systemName: item.isCircled == true ? "star.fill" : "star")
                     .foregroundStyle(item.isCircled == true ? Theme.accent : Theme.textTertiary)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(IconButtonStyle(size: 20))
             .help(item.isCircled == true ? "Circled take — click to uncircle" : "Circle this take (keeper)")
             .accessibilityLabel(item.isCircled == true ? "Uncircle \(item.displayName)" : "Circle \(item.displayName)")
         }

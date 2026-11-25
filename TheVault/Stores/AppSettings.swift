@@ -33,12 +33,18 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(autoEnhanceWithAI, forKey: Keys.autoEnhance) }
     }
 
+    /// Reverse-geocode GPS-tagged clips into place names. Sends coordinates to Apple.
+    @Published var lookUpPlaceNames: Bool {
+        didSet { defaults.set(lookUpPlaceNames, forKey: Keys.lookUpPlaceNames) }
+    }
+
     private let defaults: UserDefaults
 
     private enum Keys {
         static let autoAnalyze = "autoAnalyzeOnImport"
         static let highPrecisionMotion = "highPrecisionMotion"
         static let autoEnhance = "autoEnhanceWithAI"
+        static let lookUpPlaceNames = "lookUpPlaceNames"
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -46,14 +52,17 @@ final class AppSettings: ObservableObject {
         self.autoAnalyzeOnImport = defaults.object(forKey: Keys.autoAnalyze) as? Bool ?? false
         self.highPrecisionMotion = defaults.bool(forKey: Keys.highPrecisionMotion)
         self.autoEnhanceWithAI = defaults.bool(forKey: Keys.autoEnhance)
-        self.hasClaudeKey = KeychainStore.get(account: Self.claudeAccount) != nil
+        self.lookUpPlaceNames = defaults.object(forKey: Keys.lookUpPlaceNames) as? Bool ?? true
+        // Presence only — reading the secret here would prompt for the login
+        // keychain password on every launch.
+        self.hasClaudeKey = KeychainStore.exists(account: Self.claudeAccount)
     }
 
     // MARK: - API key
 
     func saveClaudeKey(_ key: String) {
         KeychainStore.set(key, account: Self.claudeAccount)
-        hasClaudeKey = KeychainStore.get(account: Self.claudeAccount) != nil
+        hasClaudeKey = KeychainStore.exists(account: Self.claudeAccount)
     }
 
     func clearClaudeKey() {

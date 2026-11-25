@@ -71,6 +71,13 @@ struct Project: Identifiable, Codable, Hashable {
     /// The rough-edit sketch (Sketch tab). nil until the user starts one.
     var sketch: TimelineSketch?
 
+    /// The film's script and (optional) shot list, parsed on this Mac — the
+    /// backbone for "Structure from Script". The files themselves aren't kept.
+    var script: ScriptBreakdown?
+    var shotList: ShotList?
+    /// The last suggested structure, so it can be reviewed again before applying.
+    var structurePlan: StructurePlan?
+
     var createdAt: Date
     var updatedAt: Date
 
