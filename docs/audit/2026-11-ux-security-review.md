@@ -50,7 +50,11 @@ Still present until this pass: `fourCCString` used `CChar(UInt32)`, which traps 
 - `/usr/bin/unzip` and `/usr/bin/textutil` are gone: `.xlsx` is read by an in-process, bounds-checked `ZipReader` (members capped at 32 MB), Word/RTF/ODT by AppKit's document readers (HTML deliberately excluded).
 - Existing libraries: `SandboxMigration` copies the index (plus `VaultIndex.pre-sandbox-backup.json`), settings and thumbnails into the container on first launch and leaves the originals as a backup. Bookmarks made before the sandbox don't open, so those folders are flagged and a sheet asks the user to **Locate…** them; nothing is removed.
 - The README's Full Disk Access advice is gone.
-- Verified: bookmarks are tied to the bundle ID, not the build's code hash (an ad-hoc rebuild still opens them; a different bundle ID gets `NSCocoaErrorDomain 259`).
+- Verified 2026-11-26 on a sandboxed build (separate test bundle ID, copy of the real library):
+  - Bookmarks are tied to the bundle ID, not the build's code hash: an ad-hoc rebuild still opens them; a different bundle ID gets `NSCocoaErrorDomain 259`.
+  - Migration copied the index (+ backup), 15 settings and 287 thumbnails; pre-sandbox bookmarks don't open, so the present folders were listed for **Locate…** and unplugged drives were treated as offline. Locate (and picking the folder at its new place after it moved) restored them with tags and slates intact.
+  - Thumbnails regenerated from originals (43 test clips, 84 card clips), playback, on-device analysis, slate reading on real slate footage (same scene/take and evidence as before, speech included), Final Cut hand-off (`.fcpxml`, 39 assets, well-formed), Map (tiles + pins), a renamed source folder followed by its bookmark. No sandbox denials logged for the app.
+  - Script import parsers (in-process) give the same results as the old `unzip`/`textutil` path on .fdx, .fountain, .docx, .rtf, .odt, .pdf and two .xlsx files; a zip bomb and an XXE `.xlsx` are rejected.
 - Remaining: drop the temporary exception once everyone has migrated; a Sony sidecar in an `M4ROOT/CLIP` *above* the chosen folder can't be read (timecode falls back to the clip's own track).
 
 Original finding:
