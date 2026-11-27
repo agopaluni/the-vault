@@ -133,7 +133,7 @@ Or open `TheVault.xcodeproj` in Xcode and press ⌘R.
 
 The app is ad-hoc signed ("Sign to Run Locally"), which is fine when you build it yourself. There is no notarized release build — a downloaded, ad-hoc-signed `.app` would be blocked by Gatekeeper.
 
-The app ships **un-sandboxed** so it can read footage on any mounted volume without per-folder friction. To sandbox for the App Store, flip `com.apple.security.app-sandbox` in `TheVault/TheVault.entitlements`; the code already captures security-scoped bookmarks per source.
+The app runs in the **macOS App Sandbox** (`TheVault/TheVault.entitlements`). It can read only folders you picked (Add Source, a drop, or Locate…); a security-scoped bookmark per source lets later launches read them again (`Utilities/SourceAccess.swift`). Exports go only to folders you choose. Scripts and shot lists are read in-process (no helper tools). On the first sandboxed launch the existing library, settings and thumbnails are copied into `~/Library/Containers/com.thevault.TheVault/` (the originals stay put as a backup), and folders added before the sandbox ask once to be located again.
 
 ### Project file generation
 
@@ -161,7 +161,7 @@ App icons are generated from a single square PNG:
 
 Everything above works with no account, no key, and no network.
 
-If a source folder can't be read, grant The Vault access under **System Settings ▸ Privacy & Security ▸ Files and Folders** (or Full Disk Access) — most common for external drives and the Desktop/Documents/Downloads folders.
+If a source folder can't be read, choose **Locate…** on its notice (or Add Source and pick the same folder) so macOS lets The Vault read it again. The Vault never needs Full Disk Access.
 
 ### Optional: enabling the Claude tier
 

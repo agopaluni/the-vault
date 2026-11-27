@@ -17,6 +17,19 @@ struct RootView: View {
     @State private var deferredAccess: Set<UUID> = []
     @State private var migrationAcknowledged = false
 
+    /// Ask about sources that need access, unless the user said "Later" to
+    /// every one of them; close the prompt once none are left.
+    private func updateAccessPrompt() {
+        let pending = Set(store.sourcesNeedingAccess.map(\.id))
+        if !pending.isEmpty && !pending.isSubset(of: deferredAccess) {
+            SourceAccessPrompt.show(store: store) {
+                deferredAccess.formUnion(store.sourcesNeedingAccess.map(\.id))
+            }
+        } else if pending.isEmpty {
+            SourceAccessPrompt.dismiss()
+        }
+    }
+
     var body: some View {
         Group {
             switch store.route {
@@ -24,14 +37,13 @@ struct RootView: View {
             case .browser: ContentView()
             }
         }
-        .sheet(isPresented: Binding(
-            get: { !Set(store.sourcesNeedingAccess.map(\.id)).isSubset(of: deferredAccess) },
-            set: { if !$0 { deferredAccess.formUnion(store.sourcesNeedingAccess.map(\.id)) } })) {
-            SourceAccessSheet {
-                deferredAccess.formUnion(store.sourcesNeedingAccess.map(\.id))
-            }
-            .environmentObject(store)
+        // Presented after the window is up (a sheet due on the very first
+        // frame can be dropped), and again whenever a newly blocked source appears.
+        .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { updateAccessPrompt() } }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            updateAccessPrompt()
         }
+        .onChange(of: store.sourcesNeedingAccess.map(\.id)) { _ in updateAccessPrompt() }
         .alert("Couldn’t open your library", isPresented: .constant(SandboxMigration.problem != nil && !migrationAcknowledged)) {
             Button("OK") { migrationAcknowledged = true }
         } message: {

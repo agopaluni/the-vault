@@ -535,6 +535,8 @@ final class LibraryStore: ObservableObject {
         }
         // Pick up any new files added while disconnected (existing items kept).
         for source in reconnected { index(source: source) }
+        // Let thumbnails that failed while unreadable try again.
+        if !reconnected.isEmpty { AccessEpoch.shared.bump() }
     }
 
     /// Sources whose folder is present but which macOS won't let the app read
@@ -547,7 +549,7 @@ final class LibraryStore: ObservableObject {
     func relink(_ id: UUID, to url: URL, bookmark: Data?) {
         guard let idx = sources.firstIndex(where: { $0.id == id }) else { return }
         let oldRoot = sources[idx].canonicalPath
-        let newRoot = url.standardizedFileURL.path
+        let newRoot = url.standardizedFileURL.path      // identity check only
         var source = sources[idx]
         if let bookmark {
             source.bookmarkData = bookmark
@@ -560,7 +562,9 @@ final class LibraryStore: ObservableObject {
             for i in moved.indices where moved[i].sourceID == id {
                 let p = moved[i].url.standardizedFileURL.path
                 if p == oldRoot || p.hasPrefix(oldRoot + "/") {
-                    moved[i].path = newRoot + p.dropFirst(oldRoot.count)
+                    // Compare standardized, but store in the same form the folder
+                    // scan produces (url.path), or a re-scan would see new files.
+                    moved[i].path = url.path + p.dropFirst(oldRoot.count)
                 }
             }
             items = moved

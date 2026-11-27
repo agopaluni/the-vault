@@ -190,6 +190,7 @@ private struct ProjectBrowseView: View {
 }
 
 private struct ProjectCard: View {
+    @ObservedObject private var accessEpoch = AccessEpoch.shared
     @EnvironmentObject private var store: LibraryStore
     let project: Project
     @State private var cover: NSImage?
@@ -238,7 +239,7 @@ private struct ProjectCard: View {
         .overlay(
             RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous)
                 .strokeBorder(Theme.stroke, lineWidth: 1))
-        .task(id: project.id) { await loadCover() }
+        .task(id: "\(project.id)|\(accessEpoch.value)") { await loadCover() }
     }
 
     @ViewBuilder

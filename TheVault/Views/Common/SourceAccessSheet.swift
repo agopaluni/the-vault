@@ -67,3 +67,42 @@ struct SourceAccessSheet: View {
         .onChange(of: pending.isEmpty) { if $0 { onDone() } }
     }
 }
+
+/// Presents SourceAccessSheet as a real AppKit sheet on the main window.
+/// A SwiftUI `.sheet` at the root competed with the sheets the pages declare
+/// and intermittently didn't appear at launch; this always does.
+@MainActor
+enum SourceAccessPrompt {
+    private static var sheet: NSWindow?
+
+    static var isShown: Bool { sheet != nil }
+
+    static func show(store: LibraryStore, onLater: @escaping () -> Void, attempt: Int = 0) {
+        guard sheet == nil else { return }
+        guard let host = NSApp.windows.first(where: { $0.identifier?.rawValue == "main" && $0.isVisible })
+                ?? NSApp.windows.first(where: { $0.isVisible && !($0 is NSPanel) && $0.sheetParent == nil })
+        else {
+            // The window isn't on screen yet; try again shortly.
+            if attempt < 20 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                    show(store: store, onLater: onLater, attempt: attempt + 1)
+                }
+            }
+            return
+        }
+        let controller = NSHostingController(rootView:
+            SourceAccessSheet { dismiss(); onLater() }
+                .environmentObject(store)
+                .preferredColorScheme(.dark))
+        let window = NSWindow(contentViewController: controller)
+        sheet = window
+        host.beginSheet(window)
+    }
+
+    static func dismiss() {
+        guard let window = sheet else { return }
+        sheet = nil
+        window.sheetParent?.endSheet(window)
+        window.orderOut(nil)
+    }
+}

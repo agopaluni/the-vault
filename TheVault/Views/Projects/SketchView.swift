@@ -725,6 +725,7 @@ private struct SketchEndZone: View {
 // MARK: - Block
 
 private struct SketchBlockView: View {
+    @ObservedObject private var accessEpoch = AccessEpoch.shared
     let block: SketchBlock
     let item: MediaItem?
     let width: CGFloat
@@ -787,7 +788,7 @@ private struct SketchBlockView: View {
         .help(helpText)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
-        .task(id: item?.id) {
+        .task(id: "\(item?.id.uuidString ?? "")|\(accessEpoch.value)") {
             if let item { thumb = await ThumbnailService.shared.thumbnail(for: item) }
         }
     }
@@ -1009,6 +1010,7 @@ private struct SketchBin: View {
 }
 
 private struct BinThumb: View {
+    @ObservedObject private var accessEpoch = AccessEpoch.shared
     let item: MediaItem
     @State private var thumb: NSImage?
     var body: some View {
@@ -1020,7 +1022,7 @@ private struct BinThumb: View {
         .overlay(alignment: .top) {
             if let sc = item.effectiveScene { (Color(hex: SceneColor.hex(for: sc)) ?? .clear).frame(height: 3) }
         }
-        .task(id: item.id) { thumb = await ThumbnailService.shared.thumbnail(for: item) }
+        .task(id: "\(item.id)|\(accessEpoch.value)") { thumb = await ThumbnailService.shared.thumbnail(for: item) }
     }
 }
 
