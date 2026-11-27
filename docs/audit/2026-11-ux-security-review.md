@@ -4,7 +4,7 @@
 **Baseline:** the September audit on `audit/ux-qa-security` (`docs/audit/01–03`). This review re-checks those findings and covers everything added since: slate reading, Ask Claude, Structure from Script, script/shot-list import, NLE hand-off, renamed copies, and the redesign.
 **Method:** code review, the running app (Release build, real *More Or Less* project, macOS 26), and targeted tests in a scratch directory (XML entity handling, CSV/XML escaping, the FourCC trap).
 
-**Fixed** items are marked ✅ (a second pass the same day fixed everything except SEC-02, which needs its own branch). Open items are listed in priority order.
+**Fixed** items are marked ✅ (a second pass the same day fixed everything except SEC-02, which was then fixed on its own branch, `claude/recursing-mclaren-948f7f`; see SEC-02 below). Open items are listed in priority order.
 
 ---
 
@@ -16,7 +16,7 @@
 |---|---|---|---|
 | NEW-1 | **Medium** | Script / shot-list import resolves XML external entities (local file disclosure) | ✅ fixed |
 | SEC-01 | **Medium** | Crafted media file crashes the app on every mount (carried from September) | ✅ fixed |
-| SEC-02 | **Medium** | Untrusted media and documents parsed in an unsandboxed process | open |
+| SEC-02 | **Medium** | Untrusted media and documents parsed in an unsandboxed process | ✅ fixed (App Sandbox) |
 | NEW-2 | **Low–Medium** | CSV formula injection in SlateLog.csv and the shot list | ✅ fixed |
 | NEW-3 | **Low** | Import helper could hang on a chatty tool; no size limit on `unzip` output | ✅ fixed |
 | NEW-4 | **Low** (privacy) | Ask Claude sends frames + on-set transcripts with no "what leaves the Mac" line | ✅ fixed |
@@ -43,7 +43,17 @@ Out-of-band exfiltration (a parameter entity that fetches an attacker's DTD) was
 
 Still present until this pass: `fourCCString` used `CChar(UInt32)`, which traps on any byte ≥ 0x80, so a crafted `.mov` crashed the app every time its card mounted. **Fixed:** `CChar(truncatingIfNeeded:)`; pixel sizes and durations are checked with `isFinite` and clamped before `Int(...)`. ✅ GPS is now validated at extraction (finite, within ±90/±180, not 0,0) and again before the map fits its region, with the span clamped.
 
-### SEC-02 · Unsandboxed parsing (Medium, open)
+### SEC-02 · Unsandboxed parsing (Medium) ✅
+
+**Fixed 2026-11-26 (branch `claude/recursing-mclaren-948f7f`):** the App Sandbox is on. Entitlements: `app-sandbox`, `files.user-selected.read-write`, `files.bookmarks.app-scope`, `network.client`, plus a read-only temporary exception for the three pre-sandbox locations (index, thumbnails, settings) used once by the migration. A crafted file now reaches only the container, folders the user picked, and the network client.
+- `SourceAccess` opens each source's security-scoped bookmark once and holds it while the source is in the library and mounted; every read of a clip (thumbnails, analysis, slates, footage reader, Claude frames, playback, drag-out, copies, hand-off) goes through it. Stale bookmarks are refreshed; moved folders are followed.
+- `/usr/bin/unzip` and `/usr/bin/textutil` are gone: `.xlsx` is read by an in-process, bounds-checked `ZipReader` (members capped at 32 MB), Word/RTF/ODT by AppKit's document readers (HTML deliberately excluded).
+- Existing libraries: `SandboxMigration` copies the index (plus `VaultIndex.pre-sandbox-backup.json`), settings and thumbnails into the container on first launch and leaves the originals as a backup. Bookmarks made before the sandbox don't open, so those folders are flagged and a sheet asks the user to **Locate…** them; nothing is removed.
+- The README's Full Disk Access advice is gone.
+- Verified: bookmarks are tied to the bundle ID, not the build's code hash (an ad-hoc rebuild still opens them; a different bundle ID gets `NSCocoaErrorDomain 259`).
+- Remaining: drop the temporary exception once everyone has migrated; a Sony sidecar in an `M4ROOT/CLIP` *above* the chosen folder can't be read (timecode falls back to the clip's own track).
+
+Original finding:
 
 Unchanged, and the surface grew: besides ImageIO/AVFoundation/Vision on media, the app now runs `/usr/bin/unzip` and `/usr/bin/textutil` on documents from other people, and PDFKit on PDFs. These are system components and arguments are passed safely, but a parser bug still runs with your full user privileges. Recommendation as before: move parsing (media and documents) into a sandboxed XPC service, or enable the App Sandbox.
 

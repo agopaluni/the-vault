@@ -641,6 +641,7 @@ private struct FlaggedTriageView: View {
 }
 
 private struct FlaggedRow: View {
+    @ObservedObject private var accessEpoch = AccessEpoch.shared
     @EnvironmentObject private var store: LibraryStore
     let item: MediaItem
     let isSelected: Bool
@@ -688,7 +689,7 @@ private struct FlaggedRow: View {
                 .font(.caption).foregroundStyle(Theme.textTertiary)
         }
         .padding(.vertical, 4)
-        .task(id: item.id) { thumb = await ThumbnailService.shared.thumbnail(for: item) }
+        .task(id: "\(item.id)|\(accessEpoch.value)") { thumb = await ThumbnailService.shared.thumbnail(for: item) }
     }
 }
 

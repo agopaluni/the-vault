@@ -10,6 +10,7 @@
 import SwiftUI
 
 struct MediaThumbnailView: View {
+    @ObservedObject private var accessEpoch = AccessEpoch.shared
     let item: MediaItem
     let isSelected: Bool
 
@@ -29,7 +30,7 @@ struct MediaThumbnailView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-        .task(id: item.id) { await load() }
+        .task(id: "\(item.id)|\(accessEpoch.value)") { await load() }
     }
 
     private var accessibilityText: String {

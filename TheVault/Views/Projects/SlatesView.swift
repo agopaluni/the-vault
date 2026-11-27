@@ -419,6 +419,7 @@ struct SlateEditRequest: Identifiable {
 // MARK: - Row
 
 private struct SlateRow: View {
+    @ObservedObject private var accessEpoch = AccessEpoch.shared
     @EnvironmentObject private var store: LibraryStore
     let item: MediaItem
     /// Only when the scene spans several locations (otherwise the header says it).
@@ -507,7 +508,7 @@ private struct SlateRow: View {
         .opacity(item.isNG ? 0.55 : 1)
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
-        .task(id: item.id) { thumb = await ThumbnailService.shared.thumbnail(for: item) }
+        .task(id: "\(item.id)|\(accessEpoch.value)") { thumb = await ThumbnailService.shared.thumbnail(for: item) }
     }
 
     /// Scene/take codes are measurements: monospaced. Names are not.

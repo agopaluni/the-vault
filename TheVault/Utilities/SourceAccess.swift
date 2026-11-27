@@ -246,7 +246,20 @@ extension MediaItem {
     /// Opens the item's source for reading (sandbox) and checks the file is
     /// there. Use before any read of the original.
     var isReadable: Bool {
-        SourceAccess.shared.ensureAccess(to: sourceID)
-        return FileManager.default.fileExists(atPath: path)
+        // Under the sandbox `fileExists` can be true for a file the app isn't
+        // allowed to read, so the source's access state decides first.
+        SourceAccess.shared.ensureAccess(to: sourceID) == .granted
+            && FileManager.default.fileExists(atPath: path)
     }
+}
+
+/// Bumped whenever a source becomes readable (drive plugged in, folder
+/// located). Thumbnail cells key their load on it, so frames that failed while
+/// a source was unreadable load as soon as it can be read. Cells observe only
+/// this, not the whole library, so it costs nothing until it changes.
+@MainActor
+final class AccessEpoch: ObservableObject {
+    static let shared = AccessEpoch()
+    @Published private(set) var value = 0
+    func bump() { value &+= 1 }
 }
