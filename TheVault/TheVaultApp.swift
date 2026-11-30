@@ -102,6 +102,8 @@ struct VaultCommands: Commands {
             }
             Button("The Vault Website") { NSWorkspace.shared.open(Tutorial.websiteURL) }
             Divider()
+            Button("Report a Bug or Send Feedback…") { BugReport.compose(store: store) }
+            Divider()
             Button("Get a Claude API Key…") { NSWorkspace.shared.open(Tutorial.apiKeysURL) }
         }
         CommandMenu("Log") {
