@@ -115,15 +115,17 @@ struct SidebarView: View {
                         .buttonStyle(.plain)
                         .help("Pick this folder again so macOS lets The Vault read it")
                     } else {
-                        HStack(alignment: .firstTextBaseline, spacing: 7) {
-                            Circle().fill(Theme.offline).frame(width: 7, height: 7).accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(source.label).lineLimit(1).truncationMode(.middle)
-                                Text("Disconnected").font(.caption2)
+                        Button { SourcePicker.relocate(source, into: store) } label: {
+                            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                                Circle().fill(Theme.offline).frame(width: 7, height: 7).accessibilityHidden(true)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(source.label).lineLimit(1).truncationMode(.middle)
+                                    Text("Disconnected — Locate…").font(.caption2)
+                                }
                             }
                         }
-                        .accessibilityElement(children: .combine)
-                        .help("Plug the drive back in to play or read these clips")
+                        .buttonStyle(.plain)
+                        .help("Plug the drive back in, or click to choose a copy of this folder")
                     }
                 }
             }

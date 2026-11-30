@@ -539,6 +539,25 @@ final class LibraryStore: ObservableObject {
         if !reconnected.isEmpty { AccessEpoch.shared.bump() }
     }
 
+    /// How many of a source's clips are in `folder` at the same place inside
+    /// it and with the same size — i.e. whether it's really a copy or the moved
+    /// original, before the source is pointed at it.
+    func relocationMatch(_ id: UUID, in folder: URL) -> (found: Int, total: Int) {
+        guard let source = source(id) else { return (0, 0) }
+        let oldRoot = source.canonicalPath
+        let fm = FileManager.default
+        var found = 0, total = 0
+        for item in items where item.sourceID == id {
+            let p = item.url.standardizedFileURL.path
+            guard p.hasPrefix(oldRoot + "/") else { continue }
+            total += 1
+            let candidate = folder.path + p.dropFirst(oldRoot.count)
+            let size = (try? fm.attributesOfItem(atPath: candidate)[.size] as? NSNumber)?.int64Value
+            if size == item.fileSize { found += 1 }
+        }
+        return (found, total)
+    }
+
     /// Sources whose folder is present but which macOS won't let the app read
     /// until the user picks it again (e.g. the first sandboxed launch).
     var sourcesNeedingAccess: [Source] { sources.filter(\.needsAccess) }
@@ -546,6 +565,9 @@ final class LibraryStore: ObservableObject {
     /// Point a source at a folder the user picked (or that its bookmark now
     /// resolves to). If the folder moved, every clip's path moves with it, so
     /// tags, slates and project membership survive. Re-scans for new files.
+    ///
+    /// A clip found at its new path with the same size is the same file, so
+    /// its slate reading and analysis move with it instead of being redone.
     func relink(_ id: UUID, to url: URL, bookmark: Data?) {
         guard let idx = sources.firstIndex(where: { $0.id == id }) else { return }
         let oldRoot = sources[idx].canonicalPath
@@ -556,16 +578,28 @@ final class LibraryStore: ObservableObject {
             SourceAccess.shared.adopt(id, url: url, bookmark: bookmark)
         }
         if oldRoot != newRoot {
+            // Keep an automatic label ("CLIP - SD Card") in step with where the
+            // folder now lives; a label the user typed stays as it is.
+            let oldDefault = defaultLabel(for: source.url, mediaType: source.mediaType)
+            let newType = Source.guessMediaType(for: url)
+            if source.label == oldDefault { source.label = defaultLabel(for: url, mediaType: newType) }
+            source.mediaType = newType
             source.path = url.path
-            source.volumeName = Source.volumeName(for: url) ?? source.volumeName
+            source.volumeName = Source.volumeName(for: url)
+            let fm = FileManager.default
             var moved = items
             for i in moved.indices where moved[i].sourceID == id {
                 let p = moved[i].url.standardizedFileURL.path
-                if p == oldRoot || p.hasPrefix(oldRoot + "/") {
-                    // Compare standardized, but store in the same form the folder
-                    // scan produces (url.path), or a re-scan would see new files.
-                    moved[i].path = url.path + p.dropFirst(oldRoot.count)
-                }
+                guard p == oldRoot || p.hasPrefix(oldRoot + "/") else { continue }
+                let oldPrint = moved[i].analysisFingerprint
+                // Compare standardized, but store in the same form the folder
+                // scan produces (url.path), or a re-scan would see new files.
+                moved[i].path = url.path + p.dropFirst(oldRoot.count)
+                let size = (try? fm.attributesOfItem(atPath: moved[i].path)[.size] as? NSNumber)?.int64Value
+                guard size == moved[i].fileSize else { continue }   // missing or changed: read again
+                let newPrint = moved[i].analysisFingerprint
+                if moved[i].analysis?.fileFingerprint == oldPrint { moved[i].analysis?.fileFingerprint = newPrint }
+                if moved[i].slate?.fileFingerprint == oldPrint { moved[i].slate?.fileFingerprint = newPrint }
             }
             items = moved
         }

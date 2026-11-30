@@ -131,10 +131,14 @@ private struct LibraryPage: View {
                 }
             }
             if !offlineInView.isEmpty {
-                NoticeLine(offlineInView.count == 1
-                           ? "\(offlineInView[0].label) is disconnected. Its clips show without frames until you plug it in."
-                           : "\(offlineInView.count) sources are disconnected (\(offlineInView.map(\.label).joined(separator: ", "))). Their clips show without frames.",
-                           dot: Theme.offline)
+                NoticeLine(text: offlineInView.count == 1
+                           ? "\(offlineInView[0].label) is disconnected. Plug it in, or locate a copy of its folder."
+                           : "\(offlineInView.count) sources are disconnected (\(offlineInView.map(\.label).joined(separator: ", "))). Plug them in, or locate copies from Sources.",
+                           dot: Theme.offline) {
+                    if offlineInView.count == 1 {
+                        Button("Locate…") { SourcePicker.relocate(offlineInView[0], into: store) }.buttonStyle(.quiet)
+                    }
+                }
             }
             if store.isIndexing || store.isAnalyzing { progressLine }
             Group {
@@ -207,7 +211,7 @@ private struct LibraryPage: View {
                     Menu(source.isAvailable ? source.label
                          : "\(source.label) (\(source.needsAccess ? "needs access" : "disconnected"))") {
                         Button("Show Clips") { store.sidebarSelection = .source(source.id) }
-                        if source.needsAccess {
+                        if !source.isAvailable {
                             Button("Locate Folder…") { SourcePicker.relocate(source, into: store) }
                         }
                         Button("Reveal in Finder") { NSWorkspace.shared.reveal([source.url]) }
