@@ -202,7 +202,7 @@ h3 { font-size: 18px; line-height: 1.25; margin: 0 0 8px; letter-spacing: -0.01e
 .demo.rows .sh, .demo.board .sh2 { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13.5px; margin: 6px 0 4px; }
 .demo.rows .sh i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
 .demo.rows .sh span, .demo.board .sh2 span { color: var(--t3); font-weight: 400; font-size: 12.5px; }
-.demo.rows .row { display: flex; align-items: center; gap: 12px; height: 40px; border-bottom: 1px solid var(--hair); font-size: 13px; }
+.demo.rows .row { display: flex; align-items: center; gap: 12px; padding: 11px 8px; border-bottom: 1px solid var(--hair); font-size: 13px; line-height: 1.4; }
 .demo.rows .row b { font-size: 13px; min-width: 84px; display: inline-flex; gap: 6px; align-items: center; }
 .demo.rows .row .star { color: var(--amber); width: 12px; height: 12px; }
 .demo.rows .row span { color: var(--t3); }
