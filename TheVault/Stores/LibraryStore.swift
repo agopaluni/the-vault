@@ -752,14 +752,23 @@ final class LibraryStore: ObservableObject {
         slateError = nil
         slateNotice = nil
         slateStatusText = "Preparing to read slates…"
+        // Whisper (on this Mac) hears callouts best. The first read fetches its
+        // model in the background; until then macOS's recognizer is used.
+        if WhisperModelManager.shared.ensureDownloaded() {
+            slateService.detect(items: targets)
+            return
+        }
         SFSpeechRecognizer.requestAuthorization { status in
             Task { @MainActor in
                 if status != .authorized {
                     self.slateNotice = "Speech recognition is off, so slates are read from the picture only. "
-                        + "Allow The Vault in System Settings ▸ Privacy & Security ▸ Speech Recognition."
+                        + "The Whisper speech model is downloading; read again once it's done (Settings ▸ Analysis)."
                 } else if !SlateDetector.onDeviceSpeechReady {
                     self.slateNotice = "On-device speech recognition isn't available on this Mac, so slates are "
-                        + "read from the picture only (audio is never sent off your Mac)."
+                        + "read from the picture only until the Whisper model finishes downloading (Settings ▸ Analysis)."
+                } else {
+                    self.slateNotice = "Downloading the Whisper speech model (once). This read uses macOS speech; "
+                        + "Update Readings later for Whisper's sharper hearing."
                 }
                 self.slateService.detect(items: targets)
             }

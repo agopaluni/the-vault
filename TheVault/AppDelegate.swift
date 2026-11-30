@@ -18,6 +18,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         // Balance every security-scoped start with a stop.
         SourceAccess.shared.closeAll()
+        // Free Whisper's GPU resources before exit; ggml's Metal teardown
+        // asserts if a model is still loaded when the process ends.
+        WhisperEngine.unload()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

@@ -202,20 +202,27 @@ enum SlateDetector {
 
     // MARK: - Audio → text (on-device speech only)
 
-    /// A recognizer that is authorized and able to run on this Mac, or nil.
+    /// What can turn audio into text on this Mac: Whisper once its model is
+    /// downloaded (Settings ▸ Analysis), else macOS's on-device recognizer.
+    /// Nil when neither is available.
     struct SpeechContext {
-        let recognizer: SFSpeechRecognizer
+        let whisper: WhisperEngine?
+        let recognizer: SFSpeechRecognizer?
 
         static func make() -> SpeechContext? {
-            guard SFSpeechRecognizer.authorizationStatus() == .authorized,
-                  let r = SFSpeechRecognizer(locale: Locale(identifier: "en-US")),
-                  r.supportsOnDeviceRecognition else { return nil }
-            // Callbacks arrive here, never main — we block a background thread
-            // while waiting for each result.
-            let q = OperationQueue()
-            q.maxConcurrentOperationCount = 1
-            r.queue = q
-            return SpeechContext(recognizer: r)
+            let whisper = WhisperEngine.shared
+            var apple: SFSpeechRecognizer?
+            if whisper == nil, SFSpeechRecognizer.authorizationStatus() == .authorized,
+               let r = SFSpeechRecognizer(locale: Locale(identifier: "en-US")), r.supportsOnDeviceRecognition {
+                // Callbacks arrive here, never main — we block a background
+                // thread while waiting for each result.
+                let q = OperationQueue()
+                q.maxConcurrentOperationCount = 1
+                r.queue = q
+                apple = r
+            }
+            guard whisper != nil || apple != nil else { return nil }
+            return SpeechContext(whisper: whisper, recognizer: apple)
         }
     }
 
@@ -277,7 +284,11 @@ enum SlateDetector {
     /// Recognize one short stretch of audio. Partial results are kept across
     /// the recognizer's post-pause resets so no phrase is dropped.
     static func recognize(_ raw: [Float], speech: SpeechContext, contextualStrings: [String]? = nil) -> String {
-        guard raw.count > Int(T.sampleRate * 0.25),
+        guard raw.count > Int(T.sampleRate * 0.25) else { return "" }
+        if let whisper = speech.whisper {
+            return whisper.transcribe(AudioSignal.prepareForSpeech(raw), hints: contextualStrings ?? [])
+        }
+        guard let recognizer = speech.recognizer,
               let buffer = pcmBuffer(AudioSignal.prepareForSpeech(raw))
         else { return "" }
 
@@ -295,7 +306,7 @@ enum SlateDetector {
         var current = ""
         var isDone = false
 
-        let task = speech.recognizer.recognitionTask(with: request) { result, error in
+        let task = recognizer.recognitionTask(with: request) { result, error in
             lock.lock(); defer { lock.unlock() }
             guard !isDone else { return }
             if let result {

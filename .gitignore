@@ -29,3 +29,6 @@ morvital-site/
 
 # Release DMGs (make_dmg.sh)
 dist/
+
+# whisper.cpp source and build output (scripts/build_whisper.sh)
+ThirdParty/

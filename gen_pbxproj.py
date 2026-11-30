@@ -200,6 +200,23 @@ common_build = f'''\t\t\t\tASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 \t\t\t\tLD_RUNPATH_SEARCH_PATHS = (
 \t\t\t\t\t"$(inherited)",
 \t\t\t\t\t"@executable_path/../Frameworks",
+\t\t\t\t);
+\t\t\t\tSWIFT_INCLUDE_PATHS = "$(SRCROOT)/ThirdParty/whisper/include";
+\t\t\t\tLIBRARY_SEARCH_PATHS = "$(SRCROOT)/ThirdParty/whisper/lib";
+\t\t\t\tOTHER_LDFLAGS = (
+\t\t\t\t\t"-lwhisper",
+\t\t\t\t\t"-lggml",
+\t\t\t\t\t"-lggml-base",
+\t\t\t\t\t"-lggml-cpu",
+\t\t\t\t\t"-lggml-metal",
+\t\t\t\t\t"-lggml-blas",
+\t\t\t\t\t"-lc++",
+\t\t\t\t\t"-framework",
+\t\t\t\t\tAccelerate,
+\t\t\t\t\t"-framework",
+\t\t\t\t\tMetal,
+\t\t\t\t\t"-framework",
+\t\t\t\t\tFoundation,
 \t\t\t\t);'''
 
 tgt_debug_cfg = (
