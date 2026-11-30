@@ -5,6 +5,7 @@
 #   ./build_and_install.sh            # build + install to /Applications, then launch
 #   INSTALL_DIR=~/Applications ./build_and_install.sh
 #   DEVELOPER_DIR=/path/to/Xcode.app/Contents/Developer ./build_and_install.sh
+#   NO_LAUNCH=1 ./build_and_install.sh     # install without opening it
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -59,6 +60,8 @@ rm -rf "${INSTALL_DIR:?}/$APP_NAME"
 cp -R "$BUILD_DIR/Release/$APP_NAME" "$INSTALL_DIR/"
 xattr -dr com.apple.quarantine "$INSTALL_DIR/$APP_NAME" 2>/dev/null || true
 
-echo "Launching..."
-open "$INSTALL_DIR/$APP_NAME"
+if [ -z "${NO_LAUNCH:-}" ]; then
+  echo "Launching..."
+  open "$INSTALL_DIR/$APP_NAME"
+fi
 echo "Done — $APP_NAME is in $INSTALL_DIR."

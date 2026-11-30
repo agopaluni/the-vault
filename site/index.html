@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Vault — log your shoot before the edit</title>
+<meta name="description" content="A free Mac app for filmmakers: point it at a camera card, and it reads the slates, names every take, and hands your editor a sorted project for Premiere Pro, DaVinci Resolve or Final Cut Pro. Your files never change.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1A1A1E">
+<meta property="og:title" content="The Vault — 94 files in. A logged film out.">
+<meta property="og:description" content="Reads the slate and the callout on your Mac, names every take, and hands your editor a sorted project.">
+<link rel="icon" href="assets/favicon-32.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<svg width="0" height="0" class="defs" aria-hidden="true">
+  <symbol id="i-download" viewBox="0 0 16 16"><path d="M8 2v8m0 0L4.8 6.8M8 10l3.2-3.2M3 13h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-slate" viewBox="0 0 16 16"><path d="M2.5 6.5h11v6.5h-11zM2.5 6.5 3 3.3l10.4-1.6.4 2.9-11.3 1.9zM6 2.9l1.3 2.6M9.4 2.3l1.3 2.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+  <symbol id="i-callout" viewBox="0 0 16 16"><path d="M3 6v4M5.7 4v8M8.4 2.5v11M11.1 5v6M13.5 7v2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+  <symbol id="i-claude" viewBox="0 0 16 16"><path d="M8 2.2l1.2 3.6 3.6 1.2-3.6 1.2L8 11.8 6.8 8.2 3.2 7l3.6-1.2zM12.6 10.6l.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5z" fill="currentColor"/></symbol>
+  <symbol id="i-you" viewBox="0 0 16 16"><path d="M10.6 2.8l2.6 2.6-7.4 7.4-3.2.6.6-3.2zM9.3 4.1l2.6 2.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+  <symbol id="i-star" viewBox="0 0 16 16"><path d="M8 1.6l1.9 4 4.4.5-3.3 3 .9 4.3L8 11.2l-3.9 2.2.9-4.3-3.3-3 4.4-.5z" fill="currentColor"/></symbol>
+  <symbol id="i-drag" viewBox="0 0 16 16"><path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-github" viewBox="0 0 16 16"><path d="M8 1.3a6.7 6.7 0 0 0-2.1 13c.3.1.5-.1.5-.3v-1.2c-1.9.4-2.3-.8-2.3-.8-.3-.8-.7-1-.7-1-.6-.4 0-.4 0-.4.7 0 1 .7 1 .7.6 1 1.6.7 2 .6 0-.4.2-.7.4-.9-1.5-.2-3-.7-3-3.3 0-.7.2-1.3.7-1.8-.1-.2-.3-.9.1-1.8 0 0 .6-.2 1.8.7a6.3 6.3 0 0 1 3.3 0c1.3-.9 1.8-.7 1.8-.7.4.9.2 1.6.1 1.8.4.5.7 1.1.7 1.8 0 2.6-1.6 3.1-3.1 3.3.3.2.5.6.5 1.2V14c0 .2.1.4.5.3A6.7 6.7 0 0 0 8 1.3z" fill="currentColor"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 16 16"><path d="M2 3.5h12v9H2zM2.3 4l5.7 4.6L13.7 4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 16 16"><path d="M3.5 7h9v6.5h-9zM5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+</svg>
+
+<header class="bar">
+  <a class="brand" href="#top" aria-label="The Vault, home"><img src="assets/icon-64.png" width="22" height="22" alt="">The Vault</a>
+  <nav aria-label="Sections">
+    <a href="#how">How it works</a>
+    <a href="#setup">Setup</a>
+    <a href="#privacy">Privacy</a>
+    <a href="#test">Help test it</a>
+    <a href="#faq">FAQ</a>
+  </nav>
+  <div class="tray">
+    <a class="key" href="https://github.com/agopaluni/the-vault"><svg class="ic"><use href="#i-github"/></svg><span>Source</span></a>
+    <a class="key primary" href="https://github.com/agopaluni/the-vault/releases/latest/download/TheVault.dmg" data-download>Download for Mac</a>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero" id="top">
+  <h1>94 files in. <span>A logged film out.</span></h1>
+  <p class="lede">Drag the line. Left is a camera card as it was shot. Right is the same card after The Vault read the slates: every take named, grouped by scene, ready for your editor.</p>
+
+  <div class="compare" id="compare" style="--pos:50%">
+    <div class="pane before" aria-label="The card as shot">
+      <div class="cap"><span>As shot</span><span class="mono">/PRIVATE/More Or Less</span></div>
+      <ol class="files" id="files"></ol>
+    </div>
+    <div class="pane after" aria-label="The same card, logged by The Vault">
+      <div class="cap"><span class="legend"><svg class="ic"><use href="#i-slate"/></svg>slate <svg class="ic"><use href="#i-callout"/></svg>callout <svg class="ic"><use href="#i-claude"/></svg>AI <svg class="ic"><use href="#i-you"/></svg>you</span><span class="label">Logged by The Vault</span></div>
+      <div class="log" id="log"></div>
+    </div>
+    <div class="divider" role="slider" tabindex="0" aria-label="Compare the card before and after logging" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-valuetext="Half and half">
+      <span class="knob"><svg class="ic"><use href="#i-drag"/></svg></span>
+    </div>
+  </div>
+  <p class="source-note">A real card: the short film <em>More Or Less</em>, 94 clips, 84 minutes, 37.9 GB, read on a MacBook with no internet. Frames aren't shown because the film isn't released yet. Click a take to circle it.</p>
+
+  <div class="get">
+    <a class="key primary big" href="https://github.com/agopaluni/the-vault/releases/latest/download/TheVault.dmg" data-download><svg class="ic"><use href="#i-download"/></svg>Download for Mac</a>
+    <p>Free · macOS 13 Ventura or later · Apple silicon and Intel · 6 MB<br><a href="#setup">First time opening it? Read the 30-second setup.</a></p>
+  </div>
+</section>
+
+<section class="steps" id="how" aria-labelledby="how-h">
+  <h2 id="how-h">Four steps, the order you already work in.</h2>
+  <p class="intro">Every project in The Vault is the same four tabs. Each has one job and one obvious button.</p>
+  <div class="tabs" role="tablist" aria-label="The four steps">
+    <button role="tab" id="t-footage" aria-controls="p-footage" aria-selected="true">Footage <kbd>⌘1</kbd></button>
+    <button role="tab" id="t-log" aria-controls="p-log" aria-selected="false" tabindex="-1">Log <kbd>⌘2</kbd></button>
+    <button role="tab" id="t-sketch" aria-controls="p-sketch" aria-selected="false" tabindex="-1">Sketch <kbd>⌘3</kbd></button>
+    <button role="tab" id="t-handoff" aria-controls="p-handoff" aria-selected="false" tabindex="-1">Hand Off <kbd>⌘4</kbd></button>
+  </div>
+
+  <div class="panel" role="tabpanel" id="p-footage" aria-labelledby="t-footage">
+    <div class="copy">
+      <h3>Add the card. Keep what belongs.</h3>
+      <p>Point The Vault at an SD card, an SSD or a folder. It reads your clips where they are and never copies, moves or renames them. Pick what belongs in the film; leave the rest out.</p>
+      <p>Analyze checks every clip on your Mac and flags the mistakes you'd otherwise find in the edit: lens cap left on, out of focus, a two-second accidental recording, blown-out highlights, clipped audio.</p>
+    </div>
+    <div class="demo flags" aria-hidden="true">
+      <div class="tile"><span class="flag">Lens cap</span><span class="t mono">C2468</span><span class="d">0:03</span></div>
+      <div class="tile"><span class="flag">Too short</span><span class="t mono">C2490</span><span class="d">0:02</span></div>
+      <div class="tile ok"><span class="t mono">2D T1</span><span class="d">1:35</span></div>
+      <div class="tile ok"><span class="t mono">2D T2</span><span class="d">1:10</span></div>
+      <div class="tile"><span class="flag">Out of focus</span><span class="t mono">C2504</span><span class="d">0:02</span></div>
+      <div class="tile ok"><span class="t mono">3C T1</span><span class="d">1:12</span></div>
+    </div>
+  </div>
+
+  <div class="panel" role="tabpanel" id="p-log" aria-labelledby="t-log" hidden>
+    <div class="copy">
+      <h3>Scenes and takes, read for you.</h3>
+      <p>Read Footage looks at the clapperboard in the first seconds of each clip and listens to the second AC's callout, "scene two D, take three". The picture is read by macOS's own text recognition and the callout by Whisper, both running on your Mac. Nothing is uploaded.</p>
+      <p>On the <em>More Or Less</em> card, Whisper heard 79% of the spoken slates exactly right, against 22% for the Mac's built-in speech recognition. Together with the slate in the picture, 82% of takes came out named correctly before anyone touched them.</p>
+      <p>It then checks every reading against how your shoot names scenes, and asks you only about the clips it isn't sure of. Circle the keepers with <kbd>⌘K</kbd>, mark NG with <kbd>⇧⌘K</kbd>.</p>
+    </div>
+    <div class="demo rows" aria-hidden="true">
+      <div class="sh"><i style="--c:#F472B6"></i>Scene 2D<span>Washington Square Park bench</span></div>
+      <div class="row"><b class="mono">2D T1</b><span>C2471 · slate + callout</span><em>1:35</em></div>
+      <div class="row"><b class="mono">2D T2</b><span>C2472 · slate + callout</span><em>1:10</em></div>
+      <div class="row"><b class="mono">2D T3 <svg class="ic star"><use href="#i-star"/></svg></b><span>C2473 · slate</span><em>1:41</em></div>
+      <div class="sh"><i style="--c:#FF8A5B"></i>Scene 1A<span>Jai and Kat's apartment</span></div>
+      <div class="row"><b class="mono">1A T1</b><span>C2491 · slate + callout</span><em>1:19</em></div>
+      <div class="row check"><b class="mono">C2547</b><span>Sounds like room tone — use as Room tone?</span><em>0:46</em></div>
+    </div>
+  </div>
+
+  <div class="panel" role="tabpanel" id="p-sketch" aria-labelledby="t-sketch" hidden>
+    <div class="copy">
+      <h3>Block out the cut before you open the NLE.</h3>
+      <p>Drag takes into sections to sketch the order of the film. Split into Scenes builds a first pass from the log. Group a run of shots, interlace two scenes, leave a dashed card where a shot is still missing.</p>
+      <p>Have a script? Structure from Script reads Final Draft, PDF, Word or Fountain, plus an Excel or CSV shot list, and lines your takes up with it.</p>
+    </div>
+    <div class="demo board" aria-hidden="true">
+      <div class="sec"><div class="sh2"><b>Scene 1</b><span>INT. NEW YORK APARTMENT – NIGHT</span></div>
+        <div class="blocks"><span style="--c:#FF8A5B;--w:28%" class="mono">1A T2</span><span style="--c:#5BC0EB;--w:18%" class="mono">1B T1</span><span style="--c:#9BC53D;--w:22%" class="mono">1B2 T2</span><span class="card">INS Food plate</span></div></div>
+      <div class="sec"><div class="sh2"><b>Scene 2</b><span>EXT. WASHINGTON SQUARE PARK BENCH – MORNING</span></div>
+        <div class="blocks"><span style="--c:#E55934;--w:24%" class="mono">2C T2</span><span style="--c:#F472B6;--w:30%" class="mono">2D T3</span><span style="--c:#60A5FA;--w:14%" class="mono">2H T2</span><span class="card">Missing: wide of the bench</span></div></div>
+    </div>
+  </div>
+
+  <div class="panel" role="tabpanel" id="p-handoff" aria-labelledby="t-handoff" hidden>
+    <div class="copy">
+      <h3>Hand your editor a project, not a card.</h3>
+      <p>Save an XML for Premiere Pro or DaVinci Resolve, or an FCPXML for Final Cut Pro. It opens as bins per scene, clips named like 2D T3, circled takes marked, and each clip's real source timecode.</p>
+      <p>Or copy the clips out with readable names and a SlateLog.csv, or drag the Sketch straight onto a timeline in order.</p>
+    </div>
+    <pre class="demo xml" aria-label="Part of a hand-off file"><code>&lt;bin&gt;
+  &lt;name&gt;<b>Scene 2D</b>&lt;/name&gt;
+  &lt;clip id="C2473"&gt;
+    &lt;name&gt;<b>2D T3</b>&lt;/name&gt;
+    &lt;labels&gt;&lt;label2&gt;<b>Circled</b>&lt;/label2&gt;&lt;/labels&gt;
+    &lt;timecode&gt;…&lt;/timecode&gt;
+    &lt;pathurl&gt;file:///…/C2473.MP4&lt;/pathurl&gt;
+  &lt;/clip&gt;
+&lt;/bin&gt;</code></pre>
+  </div>
+</section>
+
+<section class="uses" aria-labelledby="uses-h">
+  <h2 id="uses-h">What it's for</h2>
+  <dl class="uselist">
+    <div><dt>You're your own assistant editor.</dt><dd>A short film, a music video, a spec ad: you shot it, nobody logged it, and the card is a wall of C24xx.MP4 files. The Vault does the logging pass so you start editing on day one.</dd></div>
+    <div><dt>The slate and the callout disagree with the file names.</dt><dd>Pickups, add-in scenes like 1B2, a take restarted mid-roll. The Vault reads what was said and shown, not what the camera counted.</dd></div>
+    <div><dt>You're handing footage to someone else.</dt><dd>An editor, a colourist, a collaborator. Send an XML with bins and take names instead of a folder and a voice memo.</dd></div>
+    <div><dt>Cards come and go.</dt><dd>Unplug a card and your log stays, with saved frames. Copy it to a drive later and point The Vault at the copy: every take name and tag carries over.</dd></div>
+    <div><dt>Not a film?</dt><dd>Vlog, B-roll and social projects skip scenes and takes and keep the rest: the mistake flags, the sketch and the hand-off.</dd></div>
+  </dl>
+</section>
+
+<section class="setup" id="setup" aria-labelledby="setup-h">
+  <h2 id="setup-h">What you have to do yourself</h2>
+  <p class="intro">Three things on day one, and one that's optional. That's all the setup there is.</p>
+  <ol class="todo">
+    <li>
+      <h3>Install it</h3>
+      <p>Open <span class="mono">TheVault.dmg</span> and drag The Vault onto the Applications folder.</p>
+    </li>
+    <li>
+      <h3>Allow it the first time you open it</h3>
+      <p>The Vault isn't notarized by Apple yet, so macOS stops the first launch with "Apple could not verify The Vault is free of malware". Click <b>Done</b>, open <b>System Settings ▸ Privacy &amp; Security</b>, scroll down, click <b>Open Anyway</b> next to The Vault and confirm. You only do this once.</p>
+      <p class="aside">Why it's safe to allow: the app runs in Apple's App Sandbox, can only read the folders you pick, and the <a href="https://github.com/agopaluni/the-vault">full source is public</a>.</p>
+    </li>
+    <li>
+      <h3>Pick your folders</h3>
+      <p>When you add a card or folder, macOS asks you to choose it in a folder picker. That's the sandbox: The Vault can only see what you hand it, and it remembers your choice. If you later move footage, click <b>Locate…</b> on the notice and pick the new place.</p>
+      <p class="aside">The first time you read footage, The Vault downloads Whisper's speech model once (142 MB) so it can hear slate callouts on your Mac. Until it's there, it uses macOS's built-in speech recognition.</p>
+    </li>
+    <li class="optional">
+      <h3>Optional: add an AI key (Claude, GPT or Gemini)</h3>
+      <p>Everything above works without one. A key adds three extras: <b>Ask AI</b> reads the slates your Mac couldn't, <b>Tag Content</b> describes what's in each shot, and <b>Refine Structure</b> builds the sketch from your script. Use whichever provider you already pay for.</p>
+      <ol class="sub">
+        <li>Create a key: <a href="https://console.anthropic.com/settings/keys">Anthropic</a> (Claude), <a href="https://platform.openai.com/api-keys">OpenAI</a> (GPT) or <a href="https://aistudio.google.com/apikey">Google AI Studio</a> (Gemini). Each bills you directly for what you use.</li>
+        <li>In The Vault, open <b>Settings ▸ AI</b> (<kbd>⌘,</kbd>), paste the key next to its provider, and Save.</li>
+        <li>Pick the model for each task.</li>
+      </ol>
+      <p><b>A better model gets you better results.</b> Smaller, faster models are cheap and fine for clear slates and simple tagging. Larger models read the hard ones far more reliably: motion blur, a slate half out of frame, handwriting, a take number mumbled off-mic. They cost more per clip and take longer. Start small, and switch up for the clips that come back unsure.</p>
+      <table class="models">
+        <thead><tr><th>Provider</th><th>Fast and cheap</th><th>Most accurate</th></tr></thead>
+        <tbody id="model-rows">
+          <tr><td>Claude</td><td>Claude Haiku</td><td>Claude Opus (Sonnet in between)</td></tr>
+          <tr><td>GPT</td><td>GPT Luna or mini</td><td>GPT Astra (Terra in between)</td></tr>
+          <tr><td>Gemini</td><td>Gemini Flash</td><td>Gemini Pro</td></tr>
+        </tbody>
+      </table>
+      <p class="aside">Model names change often; Settings ▸ AI lists the ones your key can use. Keys are kept in your Mac's Keychain, never in a file. Before anything is sent, The Vault tells you which provider gets it and exactly what (a few frames, transcripts, script text), and asks.</p>
+    </li>
+  </ol>
+</section>
+
+<section class="privacy" id="privacy" aria-labelledby="privacy-h">
+  <h2 id="privacy-h"><svg class="ic lg"><use href="#i-lock"/></svg>Your footage stays yours</h2>
+  <ul class="facts">
+    <li><b>Never changes your files.</b> Originals are only ever read. Names, tags and slates live in The Vault's own library; exports are copies.</li>
+    <li><b>Works offline.</b> Slates, speech, analysis and hand-off all run on your Mac. No account, no sign-in, no analytics.</li>
+    <li><b>Sandboxed.</b> macOS only lets The Vault read folders you picked and write where you choose.</li>
+    <li><b>Only three things ever use the internet, and you control all of them:</b> AI actions with your own key, which ask first and list what they send; the one-time Whisper model download; and Apple's place-name lookup for GPS-tagged clips, which you can turn off in Settings ▸ Privacy.</li>
+  </ul>
+</section>
+
+<section class="test" id="test" aria-labelledby="test-h">
+  <h2 id="test-h">Help test it. Tell me what breaks.</h2>
+  <p>This is an early release built by one filmmaker for his own shoots. It has been tested on real cards, but not on yours. Run it on a shoot, try to break it, and send me what goes wrong, what confused you, and what you wish it did.</p>
+  <div class="report">
+    <a class="key primary big" id="report" href="mailto:atharv@dusklightmedia.com"><svg class="ic"><use href="#i-mail"/></svg>Report a bug or send feedback</a>
+    <p>Or from inside the app: <b>Help ▸ Report a Bug or Send Feedback…</b> fills in your app and macOS versions for you. It never includes file names, folders or footage.<br>Email: <a href="mailto:atharv@dusklightmedia.com">atharv@dusklightmedia.com</a></p>
+  </div>
+</section>
+
+<section class="faq" id="faq" aria-labelledby="faq-h">
+  <h2 id="faq-h">Questions</h2>
+  <details><summary>Is it free?</summary><p>Yes. The app is free and the source is on <a href="https://github.com/agopaluni/the-vault">GitHub</a> under the PolyForm Noncommercial license: use it, build it, change it for yourself, but not to sell it or put it in a paid product. AI features cost whatever your provider (Anthropic, OpenAI or Google) charges for your own key.</p></details>
+  <details><summary>Which cameras and files does it read?</summary><p>Anything macOS can play: MP4, MOV, M4V, MTS/M2TS, MKV and more, plus photos including RAW (ARW, CR3, NEF, DNG…). Sony XAVC sidecar timecode is read when it's on the card.</p></details>
+  <details><summary>Does it upload my footage?</summary><p>No. Everything runs on your Mac, including speech recognition. Only the optional AI actions send anything, a few small frames or text to the provider you chose, and they ask you first.</p></details>
+  <details><summary>Which AI should I use?</summary><p>Whichever you already have a key for: Claude, GPT and Gemini all work. Within a provider, the larger model reads difficult slates noticeably better and costs more; the smaller one is the cheap default for clear slates. You can set a different model for each task in Settings ▸ AI.</p></details>
+  <details><summary>Why does macOS warn me when I first open it?</summary><p>The Vault isn't notarized by Apple yet, so macOS asks you to confirm it the first time. The steps are under <a href="#setup">Setup</a>; you do them once.</p></details>
+  <details><summary>Will it get slate readings wrong?</summary><p>Sometimes, which is why every reading is a suggestion. It shows how it read each clip (slate, callout, AI) and puts the unsure ones in front of you. Your correction always wins and everything is undoable.</p></details>
+  <details><summary>Windows or Linux?</summary><p>Not yet. It's built on macOS's own video, text and speech recognition, and needs macOS 13 Ventura or later.</p></details>
+  <details><summary>What happens if I unplug the card?</summary><p>Your log stays, with saved frames. Plug it back in to play the clips, or copy the card to a drive and point The Vault at the copy with Locate…; everything carries over without re-reading.</p></details>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="brand"><img src="assets/icon-64.png" width="22" height="22" alt="">The Vault</div>
+  <p>© 2026 Atharv Gopaluni. Source on <a href="https://github.com/agopaluni/the-vault">GitHub</a> under the <a href="https://github.com/agopaluni/the-vault/blob/main/LICENSE.md">PolyForm Noncommercial License 1.0.0</a>. Feedback: <a href="mailto:atharv@dusklightmedia.com">atharv@dusklightmedia.com</a></p>
+</footer>
+
+<script src="card-data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

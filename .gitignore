@@ -32,3 +32,8 @@ dist/
 
 # whisper.cpp source and build output (scripts/build_whisper.sh)
 ThirdParty/
+
+# Local design-review artefacts
+.impeccable/review/
+.impeccable/questions/
+.impeccable/mocks/
