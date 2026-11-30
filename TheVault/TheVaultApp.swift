@@ -91,6 +91,19 @@ struct VaultCommands: Commands {
                 Button(mode.rawValue) { store.viewMode = mode }
             }
         }
+        CommandGroup(replacing: .help) {
+            Button("The Vault Tutorial") {
+                TutorialPrompt.show(onNewProject: {
+                    store.route = .home
+                    DispatchQueue.main.async {
+                        NotificationCenter.default.post(name: .vaultShowNewProject, object: nil)
+                    }
+                })
+            }
+            Button("The Vault Website") { NSWorkspace.shared.open(Tutorial.websiteURL) }
+            Divider()
+            Button("Get a Claude API Key…") { NSWorkspace.shared.open(Tutorial.apiKeysURL) }
+        }
         CommandMenu("Log") {
             Button("Next Clip to Check") { log?.nextUnsure() }
                 .keyboardShortcut("]", modifiers: .command)
