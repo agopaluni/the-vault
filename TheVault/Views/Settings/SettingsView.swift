@@ -41,6 +41,10 @@ struct SettingsView: View {
             Text("Uses optical flow instead of the fast frame-difference estimate. More accurate shake/motion detection, but slower on large libraries.")
                 .font(.caption)
                 .foregroundStyle(Theme.textTertiary)
+
+            Divider()
+
+            WhisperSettingsSection()
         }
         .padding(20)
     }
@@ -81,4 +85,46 @@ struct SettingsView: View {
         }
     }
 
+}
+
+/// Speech: Whisper on this Mac, with its one-time model download.
+struct WhisperSettingsSection: View {
+    @ObservedObject private var whisper = WhisperModelManager.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Picker("Speech recognition", selection: $whisper.model) {
+                ForEach(WhisperEngine.Model.allCases) { Text("Whisper \($0.title)").tag($0) }
+            }
+            HStack(spacing: 10) {
+                switch whisper.state {
+                case .ready:
+                    Circle().fill(Theme.online).frame(width: 8, height: 8).accessibilityHidden(true)
+                    Text("Downloaded. Slate callouts and dialogue are heard on this Mac.")
+                        .font(.caption).foregroundStyle(Theme.textSecondary)
+                    Spacer()
+                    Button("Delete", role: .destructive) { whisper.delete() }.controlSize(.small)
+                case .downloading(let f):
+                    ProgressView(value: f).frame(width: 140)
+                    Text("Downloading… \(Int(f * 100))%").font(.caption).foregroundStyle(Theme.textSecondary)
+                    Spacer()
+                    Button("Cancel") { whisper.cancel() }.controlSize(.small)
+                case .missing:
+                    Circle().fill(Theme.offline).frame(width: 8, height: 8).accessibilityHidden(true)
+                    Text("Not downloaded yet. Until then, macOS's own speech recognition is used.")
+                        .font(.caption).foregroundStyle(Theme.textSecondary)
+                    Spacer()
+                    Button("Download") { whisper.download() }.controlSize(.small)
+                case .failed(let message):
+                    Text(message).font(.caption).foregroundStyle(Theme.warning)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button("Try Again") { whisper.download() }.controlSize(.small)
+                }
+            }
+            Text("Whisper hears slate callouts more accurately than the built-in recognizer, especially with noise and accents. It runs on this Mac; the model is downloaded once from the whisper.cpp project and checked before use.")
+                .font(.caption).foregroundStyle(Theme.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
 }

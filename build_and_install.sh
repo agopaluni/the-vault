@@ -41,6 +41,9 @@ echo "Using Xcode at: $DEVELOPER_DIR"
 echo "Regenerating Xcode project..."
 python3 gen_pbxproj.py
 
+echo "Building whisper.cpp (first time only)..."
+./scripts/build_whisper.sh
+
 echo "Quitting any running instance..."
 osascript -e 'quit app "The Vault"' 2>/dev/null || true
 pkill -f "$APP_NAME/Contents/MacOS" 2>/dev/null || true

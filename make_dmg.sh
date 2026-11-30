@@ -40,6 +40,9 @@ export DEVELOPER_DIR
 echo "Regenerating Xcode project..."
 python3 gen_pbxproj.py
 
+echo "Building whisper.cpp (first time only)..."
+./scripts/build_whisper.sh
+
 echo "Building (Release, universal)..."
 xcodebuild -project TheVault.xcodeproj -target "The Vault" -configuration Release \
   SYMROOT="$BUILD_DIR" ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO build >/dev/null

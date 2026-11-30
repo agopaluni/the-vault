@@ -103,11 +103,15 @@ extension LibraryStore {
         structureError = nil
         structureNotice = nil
         dialogueStatusText = "Preparing to listen…"
-        SFSpeechRecognizer.requestAuthorization { status in
+        // Whisper (on this Mac) hears dialogue best; the first read fetches its model.
+        let useWhisper = WhisperModelManager.shared.ensureDownloaded()
+        let begin: (SFSpeechRecognizerAuthorizationStatus) -> Void = { status in
             Task { @MainActor in
-                if status != .authorized {
-                    self.structureNotice = "Speech recognition is off, so only framing is read. Allow The Vault in "
-                        + "System Settings ▸ Privacy & Security ▸ Speech Recognition to place setups by their dialogue."
+                if useWhisper {
+                    // Whisper is ready: nothing to say.
+                } else if status != .authorized {
+                    self.structureNotice = "Speech recognition is off, so only framing is read until the Whisper "
+                        + "speech model finishes downloading (Settings ▸ Analysis)."
                 } else if !SlateDetector.onDeviceSpeechReady {
                     self.structureNotice = "On-device speech isn't available on this Mac, so only framing is read "
                         + "(audio is never sent off your Mac)."
@@ -132,6 +136,7 @@ extension LibraryStore {
                 }
             }
         }
+        if useWhisper { begin(.authorized) } else { SFSpeechRecognizer.requestAuthorization(begin) }
     }
 
     // MARK: Suggesting
