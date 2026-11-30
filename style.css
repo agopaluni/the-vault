@@ -106,7 +106,9 @@ html { scrollbar-color: var(--hair) var(--bay); }
 .cap .mono { font-weight: 400; }
 .pane.after .cap { justify-content: flex-end; }
 .pane.after .cap .label { color: var(--t1); }
-.cap .hint { color: var(--t2); font-weight: 500; }
+.cap .hint { color: var(--t2); font-weight: 500; padding-left: 14px; margin-left: 4px; border-left: 1px solid var(--hair); }
+.touch-hint { display: none; }
+.nowrap { white-space: nowrap; }
 .cap > span:first-child { white-space: nowrap; }
 .cap .path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .legend { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
@@ -294,6 +296,7 @@ h3 { font-size: 18px; line-height: 1.25; margin: 0 0 8px; letter-spacing: -0.01e
   .scene h4 { flex-wrap: wrap; row-gap: 0; }
   .scene h4 small { flex-basis: 100%; padding-left: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cap .hint { display: none; }
+  .touch-hint { display: inline; }
   .files li:nth-child(n+16) { display: none; }
   .legend { display: none; }
   .demo.flags { grid-template-columns: repeat(2, 1fr); }
