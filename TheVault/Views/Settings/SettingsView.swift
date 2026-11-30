@@ -2,7 +2,7 @@
 //  SettingsView.swift
 //  The Vault
 //
-//  Preferences window (⌘,): Claude API key entry + analysis options.
+//  Preferences window (⌘,): analysis options, AI providers and models, privacy.
 //
 
 import SwiftUI
@@ -10,20 +10,19 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var store: LibraryStore
-    @State private var keyDraft: String = ""
     @State private var confirmClear = false
-    @AppStorage(ClaudeConsent.askKey) private var askBeforeSending = true
+    @AppStorage(AIConsent.askKey) private var askBeforeSending = true
 
     var body: some View {
         TabView {
             analysisTab
                 .tabItem { Label("Analysis", systemImage: "wand.and.stars") }
-            apiTab
-                .tabItem { Label("Claude API", systemImage: "key") }
+            AISettingsView()
+                .tabItem { Label("AI", systemImage: "key") }
             privacyTab
                 .tabItem { Label("Privacy", systemImage: "hand.raised") }
         }
-        .frame(width: 480, height: 330)
+        .frame(width: 600, height: 560)
         .background(Theme.background)
     }
 
@@ -56,8 +55,8 @@ struct SettingsView: View {
 
             Divider()
 
-            Toggle("Ask before sending anything to Claude", isOn: $askBeforeSending)
-            Text("Each Claude action says what it sends (frames, transcripts, script text) before it goes.")
+            Toggle("Ask before sending anything to an AI provider", isOn: $askBeforeSending)
+            Text("Each AI action says what it sends (frames, transcripts, script text) and to whom before it goes.")
                 .font(.caption).foregroundStyle(Theme.textTertiary)
 
             Divider()
@@ -82,45 +81,4 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: Claude API
-
-    private var apiTab: some View {
-        Form {
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(settings.hasClaudeKey ? Theme.online : Theme.offline)
-                    .frame(width: 9, height: 9)
-                Text(settings.hasClaudeKey ? "API key stored in Keychain" : "No API key stored")
-                    .foregroundStyle(Theme.textSecondary)
-            }
-            .font(.callout)
-
-            SecureField("sk-ant-…", text: $keyDraft)
-                .textFieldStyle(.roundedBorder)
-
-            HStack {
-                Button("Save Key") {
-                    settings.saveClaudeKey(keyDraft)
-                    keyDraft = ""
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.accent)
-                .disabled(keyDraft.trimmingCharacters(in: .whitespaces).isEmpty)
-
-                if settings.hasClaudeKey {
-                    Button("Remove", role: .destructive) { settings.clearClaudeKey() }
-                }
-                Spacer()
-            }
-
-            Divider()
-
-            Toggle("Enhance new imports with AI automatically", isOn: $settings.autoEnhanceWithAI)
-                .disabled(!settings.hasClaudeKey)
-            Text("When off (recommended), AI content tagging runs only when you choose 'Enhance with AI' on a project — so you control when Claude credits are spent.")
-                .font(.caption)
-                .foregroundStyle(Theme.textTertiary)
-        }
-        .padding(20)
-    }
 }

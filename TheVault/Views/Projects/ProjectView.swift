@@ -38,7 +38,7 @@ struct ProjectView: View {
     @State private var step: Step = .footage
     @State private var projectAction: ProjectAction?
     @State private var confirmClear = false
-    @State private var claudeSend: ClaudeSend?
+    @State private var aiSend: AISend?
 
     private var project: Project? { store.project(projectID) }
     private var isFilm: Bool { project?.type == .film }
@@ -59,7 +59,7 @@ struct ProjectView: View {
         }
         .background(Theme.background)
         .projectActions($projectAction)
-        .claudeConsent($claudeSend)
+        .aiConsent($aiSend)
         .onAppear {
             step = store.lastStep(for: projectID).flatMap(Step.init(rawValue:)) ?? defaultStep
             store.setVisibleItems(items.map(\.id))
@@ -144,13 +144,15 @@ struct ProjectView: View {
             if let project { ProjectMenuItems(project: project, pending: $projectAction) }
             Divider()
             let candidates = store.enrichmentCandidates(Set(items.map(\.id))).count
-            Button(store.isEnhancing ? "Tagging with Claude…" : "Tag Content with Claude (\(candidates))…") {
-                ClaudeConsent.request(ClaudeSend(
+            let ai = settings.providerName(for: .tagging)
+            Button(store.isEnhancing ? "Tagging with \(ai)…" : "Tag Content with \(ai) (\(candidates))…") {
+                let config = settings.aiConfig(for: .tagging)
+                AIConsent.request(AISend(to: config,
                     what: "up to 3 small frames from each of \(candidates) clip\(candidates == 1 ? "" : "s")") {
-                    store.enhanceItems(Set(items.map(\.id)), apiKey: settings.claudeKey() ?? "")
-                }, pending: $claudeSend)
+                    if let config { store.enhanceItems(Set(items.map(\.id)), ai: config) }
+                }, pending: $aiSend)
             }
-            .disabled(!settings.hasClaudeKey || store.isEnhancing || candidates == 0)
+            .disabled(!settings.isReady(.tagging) || store.isEnhancing || candidates == 0)
             Button("Remove All Clips from \(isFilm ? "Film" : "Project")…") { confirmClear = true }
                 .disabled(items.isEmpty)
         }
@@ -714,7 +716,7 @@ private struct ContentGroupView: View {
             VStack(spacing: 10) {
                 Image(systemName: "tag.slash").font(.system(size: 40)).foregroundStyle(Theme.textTertiary)
                 Text("No content tags yet").foregroundStyle(Theme.textSecondary)
-                Text("Read Footage sorts clips into talking heads, B-roll, wide shots and more on this Mac. Claude can add richer tags (⋯ menu).")
+                Text("Read Footage sorts clips into talking heads, B-roll, wide shots and more on this Mac. With an AI key, Tag Content adds richer tags (⋯ menu).")
                     .font(.caption).foregroundStyle(Theme.textTertiary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

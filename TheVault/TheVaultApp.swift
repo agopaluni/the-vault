@@ -104,7 +104,7 @@ struct VaultCommands: Commands {
             Divider()
             Button("Report a Bug or Send Feedback…") { BugReport.compose(store: store) }
             Divider()
-            Button("Get a Claude API Key…") { NSWorkspace.shared.open(Tutorial.apiKeysURL) }
+            Button("Set Up AI (Claude, GPT or Gemini)…") { AppSettingsWindow.open(tab: .ai) }
         }
         CommandMenu("Log") {
             Button("Next Clip to Check") { log?.nextUnsure() }

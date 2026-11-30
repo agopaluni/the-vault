@@ -143,22 +143,23 @@ extension LibraryStore {
         updateProject(projectID) { $0.structurePlan = plan }
     }
 
-    /// The request Claude would get, and its rough cost.
+    /// The request the AI would get, and its rough cost.
     func structurePrompt(_ projectID: UUID) -> String? {
         guard let project = project(projectID) else { return nil }
         let raw = filmSetups(projectID)
         let draft = project.structurePlan ?? ScriptAligner.suggest(setups: raw, script: project.script, shotList: project.shotList)
         let setups = ScriptAligner.reconcile(raw, shotList: project.shotList, script: project.script).setups
-        return ClaudeStructurer.prompt(script: project.script, setups: setups,
+        return AIStructurer.prompt(script: project.script, setups: setups,
                                        placements: ScriptAligner.place(setups, script: project.script), draft: draft)
     }
 
-    func structureEstimate(_ projectID: UUID, frames: Bool) -> Double {
+    /// Rough cost with `model`, or nil when its price isn't known.
+    func structureEstimate(_ projectID: UUID, model: String, frames: Bool) -> Double? {
         let chars = structurePrompt(projectID)?.count ?? 0
-        return ClaudeStructurer.estimate(promptCharacters: chars, frames: frames ? setupClips(projectID).count : 0)
+        return AIStructurer.estimate(model: model, promptCharacters: chars, frames: frames ? setupClips(projectID).count : 0)
     }
 
-    func refineStructure(_ projectID: UUID, apiKey: String, frames: Bool) {
+    func refineStructure(_ projectID: UUID, ai: AIConfig, frames: Bool) {
         guard !isRefiningStructure, let prompt = structurePrompt(projectID) else { return }
         let reps = setupClips(projectID).compactMap { code, clips in representative(clips).map { (code, $0) } }
             .sorted { $0.0.localizedStandardCompare($1.0) == .orderedAscending }
@@ -167,14 +168,15 @@ extension LibraryStore {
         structureError = nil
         structureNotice = nil
         Task.detached(priority: .userInitiated) { [weak self] in
-            let images = frames ? reps.compactMap { code, item in ClaudeStructurer.frame(for: item).map { (code, $0) } } : []
+            let images = frames ? reps.compactMap { code, item in AIStructurer.frame(for: item).map { (code, $0) } } : []
             do {
-                var result = try await ClaudeStructurer.refine(prompt: prompt, frames: images, apiKey: apiKey)
-                // Only setups that exist; anything else Claude invented is dropped and said so.
+                var result = try await AIStructurer.refine(prompt: prompt, frames: images, ai: ai)
+                // Only setups that exist; anything else the model invented is dropped and said so.
                 let invented = Self.dropUnknownSetups(&result.plan, known: known)
                 await MainActor.run {
                     self?.updateProject(projectID) { $0.structurePlan = result.plan }
-                    var notice = String(format: "Claude refined the structure (about $%.2f).", result.costUSD)
+                    var notice = "\(ai.provider.shortName) refined the structure"
+                        + (result.costUSD.map { String(format: " (about $%.2f).", $0) } ?? ".")
                     if invented > 0 { notice += " \(invented) unknown setup reference\(invented == 1 ? " was" : "s were") ignored." }
                     self?.structureNotice = notice
                     self?.isRefiningStructure = false

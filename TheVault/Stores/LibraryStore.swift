@@ -720,14 +720,14 @@ final class LibraryStore: ObservableObject {
     }
 
     /// Run Claude content tagging over the eligible members of `ids`.
-    func enhanceItems(_ ids: Set<UUID>, apiKey: String) {
-        guard !isEnhancing, !apiKey.isEmpty else { return }
+    func enhanceItems(_ ids: Set<UUID>, ai: AIConfig) {
+        guard !isEnhancing else { return }
         let targets = enrichmentCandidates(ids)
         guard !targets.isEmpty else { return }
         enhancementError = nil
         isEnhancing = true
         enhancementProgress = 0
-        enrichmentService.enrich(items: targets, apiKey: apiKey)
+        enrichmentService.enrich(items: targets, ai: ai)
     }
 
     // MARK: - Scene / take (Film projects)
@@ -781,15 +781,15 @@ final class LibraryStore: ObservableObject {
     }
 
     /// Claude fallback for unclear / no-slate clips (spends credits).
-    func readSlatesWithAI(_ ids: Set<UUID>, apiKey: String) {
-        guard !isDetectingSlates, !apiKey.isEmpty else { return }
+    func readSlatesWithAI(_ ids: Set<UUID>, ai: AIConfig) {
+        guard !isDetectingSlates else { return }
         let targets = slateAICandidates(ids)
         guard !targets.isEmpty else { return }
         isDetectingSlates = true
         slateProgress = 0
         slateError = nil
         slateStatusText = "Reading slates with AI…"
-        slateService.readWithClaude(items: targets, apiKey: apiKey)
+        slateService.readWithAI(items: targets, ai: ai)
     }
 
     /// The user's decision always wins; `nil` clears it back to the detection.

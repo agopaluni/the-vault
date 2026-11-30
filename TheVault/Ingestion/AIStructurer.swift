@@ -1,100 +1,49 @@
 //
-//  ClaudeStructurer.swift
+//  AIStructurer.swift
 //  The Vault
 //
-//  Optional: Claude refines the free, rule-based structure. One request per
+//  Optional: an AI model (Claude, GPT or Gemini, whichever the user chose for
+//  "Refine structure") refines the free, rule-based structure. One request per
 //  run: the script text, what each setup was heard covering, its framing,
 //  shot-list hints (marked as plans that may not match), the draft, and
 //  optionally one small frame per setup. No audio and no video leave the Mac.
 //
-//  Messages API over raw HTTP (Swift has no official SDK), structured JSON
-//  output, server-side fallback on refusals.
+//  Sent through AIClient as structured JSON output.
 //
 
 import Foundation
 import AVFoundation
 import AppKit
 
-enum ClaudeStructurer {
-    static let model = "claude-opus-5-5"
-    static let inputPerMillion = 4.0      // USD, Claude Opus 5.5
-    static let outputPerMillion = 20.0
-    private static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
-
+enum AIStructurer {
     struct Result {
         var plan: StructurePlan
-        var costUSD: Double
-    }
-
-    enum Failure: LocalizedError {
-        case http(Int, String), refused, truncated, unreadable
-        var errorDescription: String? {
-            switch self {
-            case .http(let code, let message): return "Claude returned an error (\(code)): \(message)"
-            case .refused: return "Claude declined this request. The free structure is unchanged."
-            case .truncated: return "Claude's answer was cut off. Try again without frames."
-            case .unreadable: return "Couldn't read Claude's answer. The free structure is unchanged."
-            }
-        }
+        /// What it cost, when the model's price is known.
+        var costUSD: Double?
     }
 
     // MARK: Cost
 
-    /// Rough cost before sending (text ≈ 3.5 chars/token, a 512-px frame ≈ 200 tokens).
-    static func estimate(promptCharacters: Int, frames: Int) -> Double {
-        let input = Double(promptCharacters) / 3.5 + Double(frames) * 200 + 1_500
-        let output = 6_000.0    // the plan plus a little thinking at low effort
-        return input / 1e6 * inputPerMillion + output / 1e6 * outputPerMillion
+    /// Rough tokens before sending (text ≈ 3.5 chars/token, a 512-px frame ≈ 200 tokens).
+    static func estimateTokens(promptCharacters: Int, frames: Int) -> (input: Int, output: Int) {
+        (Int(Double(promptCharacters) / 3.5) + frames * 200 + 1_500, 6_000)
+    }
+
+    /// Rough cost before sending, or nil when the model's price isn't known.
+    static func estimate(model: String, promptCharacters: Int, frames: Int) -> Double? {
+        let t = estimateTokens(promptCharacters: promptCharacters, frames: frames)
+        return AIModelCatalog.estimate(model: model, inputTokens: t.input, outputTokens: t.output)
     }
 
     // MARK: Request
 
-    static func refine(prompt: String, frames: [(label: String, jpeg: Data)], apiKey: String) async throws -> Result {
-        var content: [[String: Any]] = []
-        for f in frames {
-            content.append(["type": "text", "text": "Frame from setup \(f.label):"])
-            content.append(["type": "image", "source": ["type": "base64", "media_type": "image/jpeg",
-                                                         "data": f.jpeg.base64EncodedString()]])
-        }
-        content.append(["type": "text", "text": prompt])
-
-        let body: [String: Any] = [
-            "model": model,
-            "max_tokens": 16_000,
-            "system": system,
-            "messages": [["role": "user", "content": content]],
-            "output_config": ["effort": "low", "format": ["type": "json_schema", "schema": schema]],
-            "fallbacks": "default"
-        ]
-        var request = URLRequest(url: endpoint)
-        request.httpMethod = "POST"
-        request.timeoutInterval = 300
-        request.setValue("application/json", forHTTPHeaderField: "content-type")
-        request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
-        request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
-        request.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw Failure.unreadable }
-        guard status == 200 else {
-            let message = ((json["error"] as? [String: Any])?["message"] as? String) ?? "unknown error"
-            throw Failure.http(status, message)
-        }
-        switch json["stop_reason"] as? String {
-        case "refusal": throw Failure.refused
-        case "max_tokens": throw Failure.truncated
-        default: break
-        }
-        let text = ((json["content"] as? [[String: Any]]) ?? [])
-            .filter { $0["type"] as? String == "text" }.compactMap { $0["text"] as? String }.joined()
-        guard let planData = text.data(using: .utf8),
-              let obj = try? JSONSerialization.jsonObject(with: planData) as? [String: Any],
-              let plan = parse(obj) else { throw Failure.unreadable }
-        let usage = json["usage"] as? [String: Any] ?? [:]
-        let cost = Double(usage["input_tokens"] as? Int ?? 0) / 1e6 * inputPerMillion
-            + Double(usage["output_tokens"] as? Int ?? 0) / 1e6 * outputPerMillion
+    static func refine(prompt: String, frames: [(label: String, jpeg: Data)], ai: AIConfig) async throws -> Result {
+        let request = AIRequest(images: frames.map { (label: "Frame from setup \($0.label):", jpeg: $0.jpeg) },
+                                system: system, prompt: prompt, schema: schema, maxTokens: 16_000, heavy: true)
+        let response = try await AIClient.send(request, using: ai)
+        guard let plan = parse(response.json) else { throw AIError.badResponse(ai.provider) }
+        let cost = AIModelCatalog.estimate(model: ai.model, inputTokens: response.inputTokens,
+                                           outputTokens: response.outputTokens)
         return Result(plan: plan, costUSD: cost)
     }
 
