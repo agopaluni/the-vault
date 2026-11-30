@@ -32,25 +32,25 @@ Every project is four steps, in the order the work happens before the edit (⌘1
 - *Technical quality*: blur, shake severity, poor exposure, audio clipping, silence
 - *Content tags*: talking head (via Vision face detection), B-roll, in-motion, speaking vs silent
 
-**Stage B — Claude (optional, opt-in).** Sends 1–3 downsampled keyframes per clip to `claude-haiku-4-5` with Structured Outputs for richer content tagging and a short scene description. Gated to skip mistake footage and already-tagged clips, results cached by file fingerprint, and run only when you choose **Tag Content with Claude** in a project's ⋯ menu — so you control when credits are spent. The API key is stored in the macOS Keychain.
+**Stage B — AI (optional, opt-in): Claude, GPT or Gemini.** Sends 1–3 downsampled keyframes per clip to the model you chose (structured JSON output) for richer content tagging and a short scene description. Gated to skip mistake footage and already-tagged clips, results cached by file fingerprint, and run only when you choose **Tag Content** in a project's ⋯ menu — so you control when credits are spent. Keys are stored in the macOS Keychain.
 
 All AI output is a **suggestion**, stored alongside the clip and always overridable by hand. "Discard" hides a clip from view; it never touches the file.
 
 ### Scenes & Takes (Film projects)
 In a Film, the **Log** step identifies each clip's scene and take — "1B T1" is Scene 1B, Take 1 — and groups, sorts, and names footage by it.
 
-- **Free, on-device reading, anchored on the clap.** The Vault finds the slate's clap in the audio, reads the board in the frames just before it (Vision text recognition), and listens to the callout just before it with on-device speech recognition — high-passed and gain-raised so a quiet 2nd AC on a camera scratch track is still heard, and phrase by phrase so nothing is lost when the speaker pauses. Fast callouts are understood as they're actually heard ("seem to see one" = scene 2C, take 1; "one K one" = 1K T1). Audio never leaves your Mac; without on-device speech, slates are read from the picture only.
+- **Free, on-device reading, anchored on the clap.** The Vault finds the slate's clap in the audio, reads the board in the frames just before it (Vision text recognition), and listens to the callout just before it with Whisper running on the Mac (whisper.cpp; macOS's recognizer until the model is downloaded) — high-passed and gain-raised so a quiet 2nd AC on a camera scratch track is still heard, and phrase by phrase so nothing is lost when the speaker pauses. Fast callouts are understood as they're actually heard ("seem to see one" = scene 2C, take 1; "one K one" = 1K T1). Audio never leaves your Mac; without on-device speech, slates are read from the picture only.
 - **Tail slates.** If the start of a clip has nothing, the end is checked too, including upside-down tail slates.
 - **Cross-checked.** When the slate and the callout agree the clip is marked confident (a callout that drops the letter — "scene one, take two" for 1D — still counts as agreement); when they truly disagree it lands in **Needs Your Eye** (at the top of the Log) with both readings and one-click "Use slate" / "Use audio".
 - **Shoot-level check.** Readings are checked against how the shoot names scenes and against the takes shot around them. If every confident scene has a letter, a bare "20" or "1" (a handwritten letter misread, or dropped from the call) is never marked confident: it goes to Needs Review, and when it matches the confirmed takes around it ("20" between 2B takes) it's offered — or, with matches on both sides, set — as that scene. Each clip you confirm helps its neighbours.
 - **Add-in scenes** like `1B2` (added after 1B) and letter-prefixed `A12` are understood when typed, read off the slate, or heard ("one B two, take one"), and sort naturally: 1B, 1B2, 1C.
-- A complete spoken callout outranks Claude's read of a soft board; Claude's differing read is kept as a note.
+- A complete spoken callout outranks the AI's read of a soft board; a differing AI read is kept as a note.
 - **Inserts.** File any clip under a scene as an insert with your own name — "2D Insert — Laptop screen" — listed with that scene after its takes.
 - **Locations.** File any shot under one of the project's Locations — right-click ▸ Location (for every selected clip), the edit sheet, or **Set Location for Scene** on a scene header. Renaming a location updates every clip filed there.
 - **Room tone.** Detected when it's called ("Room tone, thirty seconds…") or written on the slate, or set by hand. Each room tone is placed at one of the project's **Locations** with a note on where exactly it was recorded, and listed by location.
 - **Shot sizes.** Tag clips EWS / WS / MWS / MS / MCU / CU / ECU / OTS / POV / Two-Shot, or your own sizes — from the edit sheet or right-click (⌘/⇧-click to tag several at once).
-- **No slate?** Clips are marked *No Slate* and, once Claude has seen them, named from a short shot description ("No Slate — Wide street at night").
-- **Claude fallback (opt-in).** **Ask Claude about N unsure clips** sends only the unsettled clips' frames + transcript to Claude, and shows the count before you spend credits.
+- **No slate?** Clips are marked *No Slate* and, once AI has seen them, named from a short shot description ("No Slate — Wide street at night").
+- **AI fallback (opt-in).** **Ask Claude / GPT / Gemini (N)** sends only the unsettled clips' frames + transcript to the model you chose, and shows the count before you spend credits. A larger model reads hard slates better.
 - **Rate every take** Circled / Usable / NG — the star, right-click ▸ Rating, the detail panel, or ⌘K / ⇧⌘K. NG takes are left out of hand-offs (the file is never touched).
 - **Keyboard.** The **Log** menu: ⌘] / ⌘[ next / previous clip to check, ⌘E edit slate, ⌘K circle, ⇧⌘K NG, ⌘L location, ⌃1–9 shot size.
 - **Detail panel.** For a film clip it shows the scene/take with what the slate and the callout said, and sets rating, shot size and location.
@@ -75,7 +75,7 @@ In the Sketch, **Structure from Script…** suggests how to structure the film f
 - **Script:** Final Draft (`.fdx`), PDF (read by its screenplay margins), Fountain, Word/RTF or plain text — scene numbers, headings, who speaks, and INTERCUT cues. **Shot list (optional):** Excel, CSV, PDF, Word or text; columns are found by their headers (Shot, Scene, Size, What we see, Line / cue…).
 - **The footage wins.** The Vault listens to one take of each setup with on-device speech and checks its framing (face size and count), then matches what was said to the script's dialogue to find the lines each setup covers. That places a setup even when its slate is off or missing, and when the shoot drifted from the shot list — a shot-list entry that contradicts what a setup was heard saying is set aside (or swapped for the entry whose cue matches).
 - **The suggestion (free, on this Mac):** scenes in script order; the widest setup opens; singles and OTS coverage alternate on speaker changes inside a **Convo** group; inserts and POVs go where the script's action or the shot list describes them, else beside their neighbouring setup letters; scenes with no footage get a card. Mis-slated setups are flagged.
-- **Refine with Claude (optional):** one request with the script text, what each setup covers, its framing, shot-list hints and the draft (optionally one small frame per setup — no audio or video). The button shows the estimated cost (a few cents); Claude adds line cues and handles intercuts and match cuts.
+- **Refine Structure with AI (optional):** one request with the script text, what each setup covers, its framing, shot-list hints and the draft (optionally one small frame per setup — no audio or video). The button shows the estimated cost when the model's price is known; the model adds line cues and handles intercuts and match cuts.
 - **Apply to Sketch** writes it in (undoable): each setup uses its circled take, or the latest; cues land as block notes.
 
 ### Hand Off (to Premiere Pro, DaVinci Resolve, Final Cut Pro)
@@ -163,15 +163,16 @@ Everything above works with no account, no key, and no network.
 
 If a source folder can't be read, choose **Locate…** on its notice (or Add Source and pick the same folder) so macOS lets The Vault read it again. The Vault never needs Full Disk Access.
 
-### Optional: enabling the Claude tier
+### Optional: enabling AI (Claude, GPT or Gemini)
 
-Claude adds richer content tags and scene descriptions, and reads slates the on-device pass couldn't settle. To use it:
+AI adds richer content tags and scene descriptions, reads slates the on-device pass couldn't settle, and refines the structure from your script. To use it:
 
-1. Create an API key at [console.anthropic.com](https://console.anthropic.com) → **API Keys**.
-2. In the app, press **⌘,** → **Claude API**, paste the key, and hit **Save Key**. It is stored in your macOS Keychain — never on disk in this repo or the app's index.
-3. In a project, choose **⋯ ▸ Tag Content with Claude**, or in a Film's Log **Ask Claude about N unsure clips**. Each shows exactly how many clips will be sent.
+1. Create an API key with [Anthropic](https://console.anthropic.com/settings/keys) (Claude), [OpenAI](https://platform.openai.com/api-keys) (GPT) or [Google AI Studio](https://aistudio.google.com/apikey) (Gemini).
+2. In the app, press **⌘,** → **AI**, paste the key next to its provider, and **Save**. Keys live in your macOS Keychain — never on disk in this repo or the app's index.
+3. Pick a model for each job (Read slates, Tag content, Refine structure). **A better model gets you better results**: small, fast models (Claude Haiku, GPT Luna/mini, Gemini Flash) are cheap and fine for clear slates; larger ones (Claude Opus, GPT Astra, Gemini Pro) read hard slates far more reliably but cost more per clip.
+4. In a project, choose **⋯ ▸ Tag Content**, or in a Film's Log **Ask … (N)**. Each shows exactly what will be sent, to whom, before anything goes.
 
-> **API credits are billed separately from a Claude.ai Pro/Max subscription.** A chat subscription does not cover API usage — you need credit on the Anthropic Console under **Billing**. Cost is low: the app uses `claude-haiku-4-5`, sends only 1–3 small keyframes per clip, skips mistake footage, and caches results so a clip is never analyzed twice.
+> **API usage is billed separately from chat subscriptions** (Claude Pro/Max, ChatGPT Plus, Gemini Advanced). You need API credit with the provider. Cost is low with the small models: only 1–3 small keyframes per clip are sent, mistake footage is skipped, and results are cached so a clip is never analyzed twice.
 
 ---
 
@@ -184,7 +185,7 @@ TheVault/
 ├── Persistence/             Versioned JSON store behind a VaultStore protocol
 ├── Stores/                  LibraryStore (single source of truth), AppSettings
 ├── Ingestion/               Metadata extraction, thumbnails, geocoding, volume monitoring,
-│                            on-device analysis, Claude enrichment
+│                            on-device analysis, AI enrichment (Claude/GPT/Gemini), Whisper
 ├── DragDrop/                Multi-file ordered drag-out
 ├── Utilities/               Theme, Keychain, extensions
 └── Views/                   Home, Browser (grid/timeline/map), Filter, Detail,
