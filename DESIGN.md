@@ -32,6 +32,9 @@ colors:
   scene-10: "#FBBF24"
   scene-11: "#F87171"
   scene-12: "#2DD4BF"
+  # Web surface (site/) additions
+  tungsten-amber-hover: "#FFBE45"
+  recessed-well: "#141417"
 typography:
   title:
     fontFamily: "SF Pro (system), -apple-system"
@@ -58,12 +61,50 @@ typography:
     fontSize: "11px"
     fontWeight: 700
     lineHeight: 1.2
+  # Web surface (site/) ramp
+  web-display:
+    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Display, system-ui, sans-serif"
+    fontSize: "clamp(38px, 5.4vw, 76px)"
+    fontWeight: 700
+    lineHeight: 1.02
+    letterSpacing: "-0.035em"
+  web-headline:
+    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Display, system-ui, sans-serif"
+    fontSize: "clamp(28px, 3.2vw, 44px)"
+    fontWeight: 700
+    lineHeight: 1.08
+    letterSpacing: "-0.03em"
+  web-title:
+    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, system-ui, sans-serif"
+    fontSize: "18px"
+    fontWeight: 700
+    lineHeight: 1.25
+    letterSpacing: "-0.01em"
+  web-lede:
+    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, system-ui, sans-serif"
+    fontSize: "clamp(15px, 1.25vw, 17.5px)"
+    fontWeight: 400
+    lineHeight: 1.55
+  web-body:
+    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, system-ui, sans-serif"
+    fontSize: "15px"
+    fontWeight: 400
+    lineHeight: 1.55
+  web-mono:
+    fontFamily: "SF Mono, ui-monospace, Menlo, Consolas, monospace"
+    fontSize: "12.5px"
+    fontWeight: 700
+    lineHeight: 1.2
 rounded:
   row-thumb: "4px"
   thumbnail: "6px"
   control: "8px"
   section: "10px"
   pill: "999px"
+  web-kbd: "5px"
+  web-key: "7px"
+  web-key-big: "9px"
+  web-viewer: "12px"
 spacing:
   hairline: "1px"
   tight: "4px"
@@ -71,6 +112,8 @@ spacing:
   md: "12px"
   bar: "14px"
   lg: "16px"
+  web-gutter: "clamp(16px, 4.4vw, 64px)"
+  web-section: "104px"
 components:
   key-button-primary:
     backgroundColor: "{colors.tungsten-amber}"
@@ -126,6 +169,50 @@ components:
     backgroundColor: "{colors.panel-charcoal}"
     rounded: "{rounded.section}"
     padding: "10px"
+  web-header:
+    backgroundColor: "{colors.panel-charcoal}"
+    height: "52px"
+  web-key-primary:
+    backgroundColor: "{colors.tungsten-amber}"
+    textColor: "{colors.edit-bay-black}"
+    rounded: "{rounded.web-key}"
+    height: "28px"
+    padding: "0 12px"
+  web-key-primary-hover:
+    backgroundColor: "{colors.tungsten-amber-hover}"
+    textColor: "{colors.edit-bay-black}"
+  web-key-primary-active:
+    backgroundColor: "{colors.tungsten-amber-muted}"
+  web-key-big:
+    backgroundColor: "{colors.tungsten-amber}"
+    textColor: "{colors.edit-bay-black}"
+    rounded: "{rounded.web-key-big}"
+    height: "44px"
+    padding: "0 20px"
+  web-key-secondary:
+    backgroundColor: "{colors.raised-graphite}"
+    textColor: "{colors.text-primary}"
+    rounded: "{rounded.web-key-big}"
+    height: "44px"
+    padding: "0 20px"
+  web-kbd:
+    backgroundColor: "{colors.raised-graphite}"
+    textColor: "{colors.text-secondary}"
+    rounded: "{rounded.web-kbd}"
+    padding: "0 5px"
+  web-viewer:
+    backgroundColor: "{colors.recessed-well}"
+    rounded: "{rounded.web-viewer}"
+    height: "clamp(420px, 58vh, 620px)"
+  web-viewer-handle:
+    backgroundColor: "{colors.tungsten-amber}"
+    textColor: "{colors.edit-bay-black}"
+    rounded: "{rounded.pill}"
+    size: "40px"
+  web-setup-step:
+    backgroundColor: "{colors.panel-charcoal}"
+    rounded: "{rounded.section}"
+    padding: "22px 24px 20px 72px"
 ---
 
 # Design System: The Vault
@@ -281,3 +368,75 @@ One vocabulary, defined in `Views/Common/Chrome.swift`:
 - **Don't** set overlay text below 11pt.
 - **Don't** use scene colours for anything but which scene a shot belongs to.
 - **Don't** build custom tap-to-select rows; use native List selection so keyboard and VoiceOver work.
+
+---
+
+## Web Surface (site/)
+
+Everything above is the app. This section records how the same Dark Edit Bay is carried onto the static website (`site/index.html`, `site/style.css`, `site/app.js`). It is an extension of the same world: one room, one light, the same charcoal ladder and text tones. Where the web needs something the app does not, the tokens are prefixed `web-` in the frontmatter. Anything not restated here follows the app rules above.
+
+### Overview
+
+The site is a single dark page that proves the product with one piece of evidence: a real camera card as the camera named it, against the same card after The Vault logged it, split by an amber line the visitor drags. The interface around it is the app's own chrome: a 52px charcoal header with a recessed tray holding the download key, tabs with the amber underline, hairline-ruled lists. No product screenshots, no frames from the film, no decorative imagery.
+
+### Colors
+
+The app's palette, unchanged, defined once as CSS custom properties in `style.css` (`--bay`, `--panel`, `--raised`, `--hover`, `--hair`, `--amber`, `--amber-dim`, `--t1`–`--t3`), with Increase Contrast mapped to `prefers-contrast: more` (lifted hairline and text tones). Two additions:
+- **Tungsten Amber, Hover** (`tungsten-amber-hover`): the primary key's hover fill only. Pressed returns to Tungsten Amber, Muted.
+- **Recessed Well** (`recessed-well`): the app's tray well, used on the web as a surface for the header tray, the viewer's "as shot" pane, and the hand-off XML sample.
+
+**The Web Light Rule.** On the site, Tungsten Amber marks only: the Download for Mac key (header tray and the large key under the viewer), the viewer's drag line and round handle, circled-take stars, the current tab's 2px underline, the 2px keyboard focus ring, the skip link, link underlines (55% amber at rest, full on hover) and text selection (32% tint). It never fills a panel, a section background or a card.
+
+**The One Headline Exception.** The hero headline's second line ("A logged film out.") is set in Tungsten Amber. It is the only amber text on the page and the only headline exception; no other heading, label or paragraph takes amber colour.
+
+**The Dots Only Rule.** Scene colours appear on the web only as 7px round dots: before a scene heading in the viewer's logged pane, before a scene heading in the Log demo, and before each block label in the Sketch demo. No stripes, fills, tints or text in scene colour. Unslated groups (no slate, inserts, room tone) take Offline Gray.
+
+### Typography
+
+Same family as the app: the system sans (SF Pro on a Mac), and SF Mono. Hierarchy on the web adds size for a reading page, with tight negative tracking on the large sizes.
+- **Display** (`web-display`): the hero headline only, centred, balanced, max 20ch.
+- **Headline** (`web-headline`): section headings, balanced.
+- **Title** (`web-title`): headings inside panels and setup steps.
+- **Lede / Intro**: the hero line (`web-lede`, max 62ch) and section intros (16.5px, Text Secondary, max 64ch); "Help test it" lead at 17px; use-case terms at 600/17px.
+- **Body** (`web-body`): Text Secondary for running copy, 58–72ch measures; asides and captions 12–14px in Text Tertiary. Tabular numerals throughout.
+- **Mono** (`web-mono`): only for clip names and codes: camera filenames (C2471, 400 weight in the "as shot" list), scene/take labels (2D T3, 700), `TheVault.dmg`, and the hand-off XML sample. Never for headings, labels or decoration.
+- **Keys** (`web-kbd`): shortcuts are written as kbd marks (⌘1, ⌘K, ⌘,), in the sans at 0.86em, Text Secondary on Raised Graphite with a hairline.
+
+### Layout
+
+A sticky 52px header (wordmark, section nav, tray on the right; the nav hides under 900px). The hero is centred: headline, one line, then the full-width viewer filling the rest of the first viewport (`clamp(420px, 58vh, 620px)`, 480px on phones), a source note, and the large download key with its plain facts line. Sections below sit in a 1240px column with the `web-gutter` side padding and `web-section` top spacing; scroll offset clears the header (72px). Panels are two columns (copy, then a demo at 1.1fr) collapsing to one under 900px; the facts grid goes from two columns to one at the same point. Under 600px the viewer lists go to one column, secondary key labels and kbd marks inside tabs are hidden, and setup step numbers move above the text.
+
+### Elevation & Depth
+
+Flat and tonal, as in the app: panels are Panel Charcoal on Edit-Bay Black with a 1px hairline; the viewer's "as shot" side is the darker Recessed Well and the logged side is Edit-Bay Black. Two legibility shadows exist, both on the viewer's one control that floats over content: a 1px dark halo around the amber drag line, and a soft shadow under the round handle. No other web element casts a shadow.
+
+### Shapes
+
+The app's small radii, plus a few web steps: 5px for kbd marks, take rows and the wordmark icon; 7px key buttons, 9px large keys; 10px panels (demos, Sketch sections, setup steps, the report box, the header tray); 12px for the viewer, the largest object on the page; 6px thumbnail tiles and sketch blocks; circles for scene dots, step numbers and the handle; capsules for mistake flags. Optional things are dashed: the optional setup step and its number, and placeholder cards in the Sketch demo.
+
+### Components
+
+**Before/after viewer (signature component).** One bordered 12px-radius card holding two panes and an amber divider. Left, "As shot": the real card's camera filenames in SF Mono, three columns, hairline rows. Right, the same card logged: scene groups with a scene dot, title and location in Text Tertiary, then take rows (SF Mono 700 label, a circle-able star, and small icons for how each take was read: slate, callout, AI, you), with a legend in the pane caption. The divider is a 2px amber line with a 40px amber round handle carrying a two-way arrow, a 44px drag target, and slider semantics (arrow keys step 5%, Shift 25%, Home/End to the ends); it grows to 1.08 on hover/drag and shows a Text Primary focus ring. Clicking a pane moves the line there. On first view the line sweeps across once (to 14%, 86%, then rests at 58%), skipped under Reduce Motion and cancelled by any interaction. Clicking a take toggles its amber star, as ⌘K circles a take in the app. Both list bottoms fade into their pane colour.
+
+**Key buttons.** The app's key button on the web: text label, 7px radius, transparent with Text Secondary, Raised Graphite on hover. The primary is the only amber fill (`web-key-primary`, `-hover`, `-active`); the large variant is used once, under the viewer. A secondary large key (Raised Graphite with a hairline, Hover Graphite on hover) carries the bug-report mail action. Icons in keys are inline SVG line icons.
+
+**Step tabs.** The app's four project tabs as a tablist: Text Tertiary, Text Primary when selected with a 2px amber underline on the hairline below, shortcut kbd beside each label, arrow-key navigation. The panel's demo rises 8px in on change (skipped under Reduce Motion). Demos are mock app surfaces built in HTML (mistake-flag tiles, log rows, sketch sections, a hand-off XML), not screenshots.
+
+**Setup step cards.** A numbered list of Panel Charcoal cards (10px radius, hairline, `web-setup-step` padding) with a 30px circular number, Edit-Bay Black on a Text Primary disc. The optional step is transparent with a dashed border and a dashed, hollow number. Asides inside a step are Text Tertiary at 14px.
+
+**Fact lists and FAQ.** Hairline-ruled rows, no cards: use cases as a two-column definition list, privacy facts in a two-column grid with a bold lead line, FAQ as native details with a drawn chevron that rotates on open.
+
+### Do's and Don'ts
+
+#### Do:
+- **Do** keep amber to the Web Light Rule's list; the only amber text is the hero headline's second line.
+- **Do** show the product with the real card, real names and the measured numbers it produced; label demos as what they are.
+- **Do** say plainly that the app isn't notarized by Apple yet, and show the Open Anyway steps, wherever first launch is discussed.
+- **Do** give every interactive web element the 2px amber focus ring (Text Primary on the amber handle), and honour Reduce Motion and Increase Contrast.
+
+#### Don't:
+- **Don't** show frames from unreleased footage, people or addresses; say why frames are missing instead of substituting stock or generated images.
+- **Don't** invent claims, testimonials, user counts or numbers that the build or the card did not produce.
+- **Don't** use scene colours for anything but a scene dot.
+- **Don't** use SF Mono outside clip names, codes and file samples.
+- **Don't** add shadows beyond the viewer handle's legibility shadow and the divider halo.
