@@ -282,9 +282,9 @@ private struct FootageStepView: View {
                         Button("Locate…") { SourcePicker.relocate(source, into: store) }.buttonStyle(.quiet)
                     }
                 } else {
-                    NoticeLine(text: "\(source.label) is disconnected. You're seeing saved frames; plug it in to play or read these clips.",
+                    NoticeLine(text: "\(source.label) is disconnected. You're seeing saved frames; plug it in, or locate a copy of its folder.",
                                dot: Theme.offline) {
-                        Button("Reveal…") { NSWorkspace.shared.reveal([source.url]) }.buttonStyle(.quiet)
+                        Button("Locate…") { SourcePicker.relocate(source, into: store) }.buttonStyle(.quiet)
                     }
                 }
             }
@@ -381,7 +381,7 @@ private struct FootageStepView: View {
             Button("Rename…") { renameText = source.label; renamingSource = source }
             Button("Reveal in Finder") { NSWorkspace.shared.reveal([source.url]) }
             Button("Re-index") { store.reindexSource(source.id) }.disabled(!source.isAvailable)
-            if source.needsAccess {
+            if !source.isAvailable {
                 Button("Locate Folder…") { SourcePicker.relocate(source, into: store) }
             }
             Divider()
