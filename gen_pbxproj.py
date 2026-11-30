@@ -8,7 +8,7 @@ import os, uuid
 ROOT = os.path.dirname(os.path.abspath(__file__))
 APP = "TheVault"          # source folder (unchanged)
 TARGET = "The Vault"      # target / product name → builds "The Vault.app"
-BUNDLE_ID = "com.thevault.TheVault"
+BUNDLE_ID = "com.atharvgopaluni.thevault"
 
 def oid():
     return uuid.uuid4().hex[:24].upper()
@@ -207,7 +207,11 @@ tgt_debug_cfg = (
     f'\t\t\tbuildSettings = {{\n{common_build}\n\t\t\t}};\n\t\t\tname = Debug;\n\t\t}};')
 tgt_release_cfg = (
     f'\t\t{tgt_release} /* Release */ = {{\n\t\t\tisa = XCBuildConfiguration;\n'
-    f'\t\t\tbuildSettings = {{\n{common_build}\n\t\t\t}};\n\t\t\tname = Release;\n\t\t}};')
+    f'\t\t\tbuildSettings = {{\n{common_build}\n'
+    # Release: no get-task-allow (debugger attach). Notarization rejects it, and
+    # a shipped app shouldn't let other processes attach to it.
+    f'\t\t\t\tCODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO;\n'
+    f'\t\t\t}};\n\t\t\tname = Release;\n\t\t}};')
 
 proj_common = '''\t\t\t\tALWAYS_SEARCH_USER_PATHS = NO;
 \t\t\t\tCLANG_ENABLE_MODULES = YES;

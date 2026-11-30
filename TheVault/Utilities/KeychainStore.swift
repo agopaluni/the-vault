@@ -11,7 +11,10 @@ import Foundation
 import Security
 
 enum KeychainStore {
-    private static let service = "com.thevault.apikey"
+    private static let service = "com.atharvgopaluni.thevault.anthropic"
+    /// Name used before the app had its own bundle ID. Read once, copied to
+    /// `service`, then deleted (SEC-03).
+    private static let legacyService = "com.thevault.apikey"
 
     /// Store (or replace) a secret for `account`. Empty string deletes it.
     @discardableResult
@@ -44,6 +47,10 @@ enum KeychainStore {
     /// password prompt. Use it for UI state; call `get` only when the secret is
     /// actually needed (e.g. to make an API call).
     static func exists(account: String) -> Bool {
+        exists(account: account, service: service) || exists(account: account, service: legacyService)
+    }
+
+    private static func exists(account: String, service: String) -> Bool {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -56,6 +63,14 @@ enum KeychainStore {
     }
 
     static func get(account: String) -> String? {
+        if let value = get(account: account, service: service) { return value }
+        // One-time move from the old item name.
+        guard let legacy = get(account: account, service: legacyService) else { return nil }
+        if set(legacy, account: account) { delete(account: account, service: legacyService) }
+        return legacy
+    }
+
+    private static func get(account: String, service: String) -> String? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -72,6 +87,13 @@ enum KeychainStore {
 
     @discardableResult
     static func delete(account: String) -> Bool {
+        let a = delete(account: account, service: service)
+        let b = delete(account: account, service: legacyService)
+        return a && b
+    }
+
+    @discardableResult
+    private static func delete(account: String, service: String) -> Bool {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
