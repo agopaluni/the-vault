@@ -31,7 +31,8 @@
   const files = document.getElementById('files');
   if (files) {
     for (const c of card) {
-      files.append(el('li', {}, `${c.f}.MP4<span>${c.mb >= 1000 ? (c.mb / 1000).toFixed(1) + ' GB' : Math.round(c.mb) + ' MB'} · ${mmss(c.s)}</span>`));
+      const size = c.mb >= 1000 ? (c.mb / 1000).toFixed(1) + ' GB' : Math.round(c.mb) + ' MB';
+      files.append(el('li', {}, `${c.f}.MP4<span><span class="mb">${size} · </span>${mmss(c.s)}</span>`));
     }
   }
 
