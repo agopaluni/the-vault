@@ -67,6 +67,8 @@ fi
 echo "Staging DMG contents..."
 cp -R "$APP" "$STAGE_DIR/"
 ln -s /Applications "$STAGE_DIR/Applications"
+cp LICENSE.md "$STAGE_DIR/License.md"
+cp THIRD_PARTY_NOTICES.md "$STAGE_DIR/Third-Party Notices.md"
 cat > "$STAGE_DIR/Read Me First.txt" <<EOF
 The Vault $VERSION
 

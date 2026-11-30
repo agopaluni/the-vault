@@ -202,3 +202,9 @@ TheVault/
 - On-device analysis thresholds are heuristic and may need tuning for your footage — they're centralized in `OnDeviceAnalyzer.T`, and every decision is backed by a raw score in `AnalysisScores`.
 - Wind-noise detection is not auto-flagged: reliably separating low-frequency rumble from ordinary speech needs real spectral analysis. The flag exists for the AI tier and manual use.
 - Metadata extraction uses synchronous AVFoundation accessors (deprecated on macOS 13+ but functional); migrating to the async `load(_:)` API is a straightforward follow-up.
+
+## License
+
+Copyright (c) 2026 Atharv Gopaluni. The source is available under the [PolyForm Noncommercial License 1.0.0](LICENSE.md): you may use, build and change it for any noncommercial purpose; selling it or using it in a commercial product needs the author's permission. Third-party components keep their own licenses ([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
+
+Bug reports and feedback: atharv@dusklightmedia.com, or Help ▸ Report a Bug in the app.
