@@ -32,4 +32,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 extension Notification.Name {
     static let vaultOpenURLs = Notification.Name("com.thevault.openURLs")
+    /// Ask Home to open the New Project sheet (from the tutorial).
+    static let vaultShowNewProject = Notification.Name("com.thevault.showNewProject")
 }

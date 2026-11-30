@@ -25,6 +25,10 @@ struct HomeView: View {
             }
         }
         .sheet(isPresented: $showNewProject) { NewProjectSheet() }
+        .onReceive(NotificationCenter.default.publisher(for: .vaultShowNewProject)) { _ in
+            browsingProjects = false
+            showNewProject = true
+        }
         // An (invisible) toolbar region, so the traffic lights sit where they do
         // on every other page instead of in the window's corner.
         .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) } }
@@ -75,6 +79,14 @@ struct HomeView: View {
                 }
             }
             .frame(width: 400)
+
+            Button {
+                TutorialPrompt.show(onNewProject: { showNewProject = true })
+            } label: {
+                Label("Take the tour", systemImage: "questionmark.circle")
+            }
+            .buttonStyle(.quiet)
+            .help("A two-minute walkthrough of The Vault")
         }
         .padding(40)
     }

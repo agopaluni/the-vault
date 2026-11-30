@@ -30,6 +30,13 @@ struct RootView: View {
         }
     }
 
+    private func startNewProject() {
+        store.route = .home
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: .vaultShowNewProject, object: nil)
+        }
+    }
+
     var body: some View {
         Group {
             switch store.route {
@@ -39,7 +46,13 @@ struct RootView: View {
         }
         // Presented after the window is up (a sheet due on the very first
         // frame can be dropped), and again whenever a newly blocked source appears.
-        .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { updateAccessPrompt() } }
+        .onAppear {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                updateAccessPrompt()
+                // First launch: the tour (queues behind the access sheet if both show).
+                TutorialPrompt.showIfFirstLaunch(onNewProject: startNewProject)
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             updateAccessPrompt()
         }
