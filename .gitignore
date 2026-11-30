@@ -26,3 +26,6 @@ Packages/
 
 # Unrelated project that happens to live in this folder
 morvital-site/
+
+# Release DMGs (make_dmg.sh)
+dist/
