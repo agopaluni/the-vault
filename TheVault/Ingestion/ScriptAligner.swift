@@ -509,7 +509,7 @@ enum ScriptAligner {
             }
             blocks.append(.shot(timeline[i].shot)); i += 1
         }
-        let note = scene.intercut ? "The script intercuts this scene — Claude can weave it with its partner." : nil
+        let note = scene.intercut ? "The script intercuts this scene — Refine Structure can weave it with its partner." : nil
         return .init(title: sectionTitle(scene), blocks: blocks, note: note)
     }
 

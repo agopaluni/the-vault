@@ -228,8 +228,8 @@ struct AnalysisSection: View {
     private func sourceLine(_ a: MediaAnalysis) -> String {
         switch a.source {
         case .onDevice: return "On-device analysis"
-        case .api: return "AI: \(a.apiModel ?? "Claude")"
-        case .hybrid: return "On-device + \(a.apiModel ?? "Claude")"
+        case .api: return "AI: \(a.apiModel ?? "AI model")"
+        case .hybrid: return "On-device + \(a.apiModel ?? "AI")"
         }
     }
 

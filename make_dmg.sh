@@ -70,14 +70,14 @@ The Vault $VERSION
 1. Drag "The Vault" onto the Applications folder.
 2. Open it from Applications.
 
-If macOS says it can't check The Vault for malicious software (builds that
-aren't notarized yet): click Done, open System Settings > Privacy & Security,
-scroll down and click "Open Anyway" next to The Vault, then confirm. You only
-do this once.
+The Vault isn't notarized by Apple yet, so the first time you open it macOS
+says it can't check it for malicious software. Click Done, open System
+Settings > Privacy & Security, scroll down and click "Open Anyway" next to
+The Vault, then confirm. You only do this once.
 
 The Vault never changes your footage. It reads only folders you pick, and runs
-in the macOS App Sandbox. Claude features are optional and need your own
-Anthropic API key (Settings > Claude API).
+in the macOS App Sandbox. AI features are optional and need your own Claude,
+GPT or Gemini API key (Settings > AI).
 
 More: the project website, or https://github.com/agopaluni/the-vault
 EOF

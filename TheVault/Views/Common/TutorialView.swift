@@ -3,7 +3,7 @@
 //  The Vault
 //
 //  A short guided tour: what The Vault does, the four steps of a project, and
-//  the one thing that needs setting up yourself (a Claude API key, optional).
+//  the one thing that needs setting up yourself (an AI key, optional).
 //  Shown once on first launch; reopen it from Help ▸ The Vault Tutorial or
 //  the link on Home.
 //
@@ -14,7 +14,6 @@ import AppKit
 enum Tutorial {
     static let seenKey = "tutorial.seen.v1"
     static let websiteURL = URL(string: "https://agopaluni.github.io/the-vault/")!
-    static let apiKeysURL = URL(string: "https://console.anthropic.com/settings/keys")!
 
     struct Page: Identifiable {
         let id: Int
@@ -30,7 +29,7 @@ enum Tutorial {
              title: "Sort, log and hand off your shoot — before the edit.",
              body: "Point The Vault at a camera card or a folder. It reads your clips where they are, checks them, reads the slates, and hands an organised project to your editor.",
              points: [("lock.shield", "Your footage is never moved, renamed or changed. The Vault only reads it."),
-                      ("desktopcomputer", "Everything runs on your Mac. Nothing is uploaded unless you choose a Claude action."),
+                      ("desktopcomputer", "Everything runs on your Mac. Nothing is uploaded unless you choose an AI action."),
                       ("square.stack.3d.up", "Works with Premiere Pro, DaVinci Resolve and Final Cut Pro."),
                       ("ladybug", "This is an early release. If anything breaks or confuses you, Help ▸ Report a Bug writes the email for you.")]),
         Page(id: 1, symbol: "plus.rectangle.on.folder", eyebrow: "Start",
@@ -49,7 +48,7 @@ enum Tutorial {
              body: "Read Footage looks at the clapperboard and listens to the spoken callout (\u{201C}Scene 1B, take 2\u{201D}) — on your Mac — and groups clips by scene.",
              points: [("checkmark.circle", "Circle a take ⌘K, mark NG ⇧⌘K, fix a slate ⌘E."),
                       ("questionmark.circle", "Next clip to check ⌘] jumps to the ones it wasn't sure about."),
-                      ("sparkles", "Still unsure? Ask Claude can read the slate from a few frames (optional, see the last page).")]),
+                      ("sparkles", "Still unsure? Ask AI can read the slate from a few frames (optional, see the last page).")]),
         Page(id: 4, symbol: "rectangle.3.group", eyebrow: "Step 3 · Sketch",
              title: "Lay out a rough cut.",
              body: "Drag takes into sections to sketch the order of the edit. Split into Scenes builds it for you from the log.",
@@ -60,12 +59,12 @@ enum Tutorial {
              body: "Save an XML for Premiere Pro, DaVinci Resolve or Final Cut Pro: bins per scene, clips named like 1B T2, circled takes marked, real timecode.",
              points: [("doc.on.doc", "Or copy the clips out with readable names and a SlateLog.csv."),
                       ("hand.draw", "Or drag the Sketch straight into a bin or timeline, in order.")]),
-        Page(id: 6, symbol: "key", eyebrow: "Optional · Claude",
-             title: "Bring your own Claude API key.",
-             body: "Three actions can use Claude: Ask Claude (read unclear slates), Tag Content, and Refine with Claude (structure from your script). Everything else works without it.",
-             points: [("1.circle", "Create a key at console.anthropic.com → API Keys. Anthropic bills you directly, per use."),
-                      ("2.circle", "Paste it in Settings ▸ Claude API. It's kept in your Mac's Keychain, never in a file."),
-                      ("3.circle", "Before anything is sent, The Vault tells you exactly what (a few frames, transcripts, script text) and you confirm.")]),
+        Page(id: 6, symbol: "key", eyebrow: "Optional · AI",
+             title: "Bring your own AI key: Claude, GPT or Gemini.",
+             body: "Three extras use an AI model: Ask AI (read unclear slates), Tag Content, and Refine Structure (build the sketch from your script). Everything else works without one. Use whichever provider you already pay for.",
+             points: [("1.circle", "Create a key with Anthropic (Claude), OpenAI (GPT) or Google AI Studio (Gemini). They bill you directly, per use."),
+                      ("2.circle", "Paste it in Settings ▸ AI and pick a model for each job. A better model gets you better results: larger ones read hard slates far more reliably, and cost more per clip."),
+                      ("3.circle", "Before anything is sent, The Vault tells you which provider gets it and exactly what (a few frames, transcripts, script text), and you confirm.")]),
     ]
 }
 
@@ -126,8 +125,7 @@ struct TutorialView: View {
 
                     if isLast {
                         HStack(spacing: 10) {
-                            Button("Get an API Key…") { NSWorkspace.shared.open(Tutorial.apiKeysURL) }
-                            Button("Open Settings") { AppSettingsWindow.open(tab: .claude) }
+                            Button("Open Settings") { AppSettingsWindow.open(tab: .ai) }
                         }
                         .padding(.top, 6)
                     }
@@ -220,7 +218,7 @@ enum TutorialPrompt {
 /// Settings item, which works on every macOS version this app supports.
 @MainActor
 enum AppSettingsWindow {
-    enum Tab: Int { case analysis = 0, claude = 1, privacy = 2 }
+    enum Tab: Int { case analysis = 0, ai = 1, privacy = 2 }
 
     static func open(tab: Tab? = nil) {
         if let tab {

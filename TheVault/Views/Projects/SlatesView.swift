@@ -20,7 +20,7 @@ struct SlatesView: View {
     @State private var editing: SlateEditRequest?
     @State private var newLocationFor: LocationAssign?
     @State private var showLocations = false
-    @State private var claudeSend: ClaudeSend?
+    @State private var aiSend: AISend?
     /// Set by ⌘] / ⌘[ so the list follows the keyboard.
     @State private var scrollTarget: UUID?
 
@@ -120,7 +120,7 @@ struct SlatesView: View {
         }
         .focusedSceneValue(\.logCommands, logCommands(b))
         .stepActions { actions(b) }
-        .claudeConsent($claudeSend)
+        .aiConsent($aiSend)
     }
 
     // MARK: Keyboard (Log menu)
@@ -163,18 +163,20 @@ struct SlatesView: View {
     @ViewBuilder
     private func actions(_ b: Buckets) -> some View {
         let outdated = store.slateDetectableItems(b.ids, force: false).filter { $0.slate != nil }.count
-        let aiCount = settings.hasClaudeKey ? store.slateAICandidates(b.ids).count : 0
+        let aiCount = settings.isReady(.slates) ? store.slateAICandidates(b.ids).count : 0
+        let ai = settings.providerName(for: .slates)
         let showRead = ReadFootageButton.isShown(store, ids: b.ids, film: true)
         let showUpdate = outdated > 0 && !store.isReadingFootage
         if aiCount > 0 || !b.needsReview.isEmpty || showUpdate || showRead {
             Tray {
                 if aiCount > 0 {
-                    KeyButton("Ask Claude (\(aiCount))",
-                              help: "Send \(aiCount) clip(s) the on-device pass couldn't settle to Claude. Uses API credits.") {
-                        ClaudeConsent.request(ClaudeSend(
+                    KeyButton("Ask \(ai) (\(aiCount))",
+                              help: "Send \(aiCount) clip(s) the on-device pass couldn't settle to \(ai). Uses your API credits. A larger model reads hard slates better (Settings ▸ AI).") {
+                        let config = settings.aiConfig(for: .slates)
+                        AIConsent.request(AISend(to: config,
                             what: "a few frames from the start of \(aiCount) clip\(aiCount == 1 ? "" : "s") and what was said on set as they began") {
-                            store.readSlatesWithAI(b.ids, apiKey: settings.claudeKey() ?? "")
-                        }, pending: $claudeSend)
+                            if let config { store.readSlatesWithAI(b.ids, ai: config) }
+                        }, pending: $aiSend)
                     }
                     .disabled(store.isDetectingSlates)
                 }
@@ -670,7 +672,7 @@ struct SlateEditSheet: View {
             case .roomTone: roomToneFields
             case .noSlate:
                 Text("Marks this clip as having no slate. It keeps its filename, or a short shot "
-                     + "description once Claude has seen it.")
+                     + "description once AI has seen it.")
                     .font(.callout).foregroundStyle(.secondary)
             }
 

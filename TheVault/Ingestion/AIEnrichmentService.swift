@@ -2,7 +2,7 @@
 //  AIEnrichmentService.swift
 //  The Vault
 //
-//  Runs Stage B (Claude content tagging) over a set of clips. Extracts a few
+//  Runs the optional AI content tagging over a set of clips. Extracts a few
 //  downsampled JPEG keyframes per clip and calls the tagger with bounded
 //  concurrency (fast, but polite to rate limits). Results stream back to the
 //  delegate; an invalid key stops the whole run immediately.
@@ -27,50 +27,44 @@ protocol AIEnrichmentDelegate: AnyObject {
 final class AIEnrichmentService {
     weak var delegate: AIEnrichmentDelegate?
 
-    private let tagger: AIContentTagger
     private let maxConcurrent = 4
 
-    init(tagger: AIContentTagger = ClaudeContentTagger()) {
-        self.tagger = tagger
-    }
-
-    func enrich(items: [MediaItem], apiKey: String) {
+    func enrich(items: [MediaItem], ai: AIConfig) {
         guard !items.isEmpty else { delegate?.enrichmentDidFinish(self); return }
         Task.detached(priority: .userInitiated) { [weak self] in
-            await self?.run(items: items, apiKey: apiKey)
+            await self?.run(items: items, ai: ai)
         }
     }
 
-    private func run(items: [MediaItem], apiKey: String) async {
+    private func run(items: [MediaItem], ai: AIConfig) async {
         let total = items.count
         var completed = 0
         var index = 0
-        var authFailed = false
+        var stopError: AIError?
 
-        while index < items.count && !authFailed {
+        while index < items.count && stopError == nil {
             let end = min(index + maxConcurrent, items.count)
             let chunk = Array(items[index..<end])
             index = end
 
             let results = await withTaskGroup(
-                of: (UUID, Result<AITagResult, AITaggerError>).self
-            ) { group -> [(UUID, Result<AITagResult, AITaggerError>)] in
+                of: (UUID, Result<AITagResult, AIError>).self
+            ) { group -> [(UUID, Result<AITagResult, AIError>)] in
                 for item in chunk {
-                    group.addTask { [tagger] in
+                    group.addTask {
                         let frames = Keyframes.jpeg(for: item)
                         guard !frames.isEmpty else { return (item.id, .failure(.noKeyframes)) }
                         do {
-                            let result = try await tagger.tag(keyframes: frames,
-                                                              mediaKind: item.kind, apiKey: apiKey)
+                            let result = try await ContentTagger.tag(keyframes: frames, mediaKind: item.kind, ai: ai)
                             return (item.id, .success(result))
-                        } catch let error as AITaggerError {
+                        } catch let error as AIError {
                             return (item.id, .failure(error))
                         } catch {
-                            return (item.id, .failure(.badResponse))
+                            return (item.id, .failure(.badResponse(ai.provider)))
                         }
                     }
                 }
-                var acc: [(UUID, Result<AITagResult, AITaggerError>)] = []
+                var acc: [(UUID, Result<AITagResult, AIError>)] = []
                 for await r in group { acc.append(r) }
                 return acc
             }
@@ -79,9 +73,9 @@ final class AIEnrichmentService {
                 switch result {
                 case .success(let tagResult):
                     delegate?.enrichment(self, didEnrich: id, tags: tagResult.contentTags,
-                                         scene: tagResult.sceneDescription, model: tagger.modelName)
-                case .failure(.invalidKey):
-                    authFailed = true
+                                         scene: tagResult.sceneDescription, model: ai.model)
+                case .failure(let error) where error.stopsBatch:
+                    stopError = error
                 case .failure:
                     break   // skip this clip, keep going
                 }
@@ -91,8 +85,8 @@ final class AIEnrichmentService {
             }
         }
 
-        if authFailed {
-            delegate?.enrichment(self, didFail: AITaggerError.invalidKey.message)
+        if let stopError {
+            delegate?.enrichment(self, didFail: stopError.errorDescription ?? "AI stopped.")
         }
         delegate?.enrichmentDidFinish(self)
     }

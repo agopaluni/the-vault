@@ -20,7 +20,7 @@ struct StructureSheet: View {
     @AppStorage("structure.frames") private var sendFrames = true
     @State private var replace = true
     @State private var importError: String?
-    @State private var claudeSend: ClaudeSend?
+    @State private var aiSend: AISend?
 
     private var project: Project? { store.project(projectID) }
     private var plan: StructurePlan? { project?.structurePlan }
@@ -45,7 +45,7 @@ struct StructureSheet: View {
         }
         .frame(width: 760, height: 640)
         .background(Theme.surface)
-        .claudeConsent($claudeSend)
+        .aiConsent($aiSend)
         .onAppear {
             if plan == nil, !setups.isEmpty { store.suggestStructure(projectID) }
         }
@@ -152,7 +152,7 @@ struct StructureSheet: View {
         HStack(alignment: .firstTextBaseline) {
             Text("Suggested structure").font(.headline).foregroundStyle(Theme.textPrimary)
             if let plan {
-                Text(plan.source == .claude ? "refined by Claude" : "free, on this Mac")
+                Text(plan.source == .claude ? "refined by AI" : "free, on this Mac")
                     .font(.caption).foregroundStyle(Theme.textTertiary)
             }
             Spacer()
@@ -166,7 +166,7 @@ struct StructureSheet: View {
             Label(error, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(Theme.danger)
         }
         if store.isRefiningStructure {
-            HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Claude is structuring…").font(.callout) }
+            HStack(spacing: 8) { ProgressView().controlSize(.small); Text("\(settings.providerName(for: .structure)) is structuring…").font(.callout) }
                 .foregroundStyle(Theme.textSecondary)
         }
         if let plan {
@@ -189,24 +189,27 @@ struct StructureSheet: View {
     }
 
     private func claudeButton(unread: Int) -> some View {
-        let cost = store.structureEstimate(projectID, frames: sendFrames)
+        let choice = settings.choices[.structure]
+        let ai = settings.providerName(for: .structure)
+        let cost = choice.flatMap { store.structureEstimate(projectID, model: $0.model, frames: sendFrames) }
         return HStack(spacing: 8) {
             Toggle("Frames", isOn: $sendFrames)
                 .toggleStyle(.checkbox).controlSize(.small)
-                .help("Also show Claude one small frame per setup — better when there's no shot list")
-            Button(String(format: "Refine with Claude (~$%.2f)", max(cost, 0.01))) {
-                ClaudeConsent.request(ClaudeSend(
+                .help("Also show \(ai) one small frame per setup — better when there's no shot list")
+            Button("Refine with \(ai)" + (cost.map { String(format: " (~$%.2f)", max($0, 0.01)) } ?? "")) {
+                let config = settings.aiConfig(for: .structure)
+                AIConsent.request(AISend(to: config,
                     what: "the script text, a transcript of what each setup covers"
                         + (sendFrames ? " and one frame per setup" : "")
                         + " (no audio or video)") {
-                    store.refineStructure(projectID, apiKey: settings.claudeKey() ?? "", frames: sendFrames)
-                }, pending: $claudeSend)
+                    if let config { store.refineStructure(projectID, ai: config, frames: sendFrames) }
+                }, pending: $aiSend)
             }
             .controlSize(.small)
-            .disabled(!settings.hasClaudeKey || store.isRefiningStructure || store.isReadingDialogue || project?.script == nil)
-            .help(!settings.hasClaudeKey ? "Add a Claude API key in Settings ▸ Claude API"
+            .disabled(!settings.isReady(.structure) || store.isRefiningStructure || store.isReadingDialogue || project?.script == nil)
+            .help(!settings.isReady(.structure) ? "Add a Claude, GPT or Gemini API key in Settings ▸ AI"
                   : project?.script == nil ? "Add the script first"
-                  : "One request to \(ClaudeStructurer.model): the script text, what each setup covers"
+                  : "One request to \(choice?.model ?? ai): the script text, what each setup covers"
                     + (sendFrames ? " and one frame per setup" : "") + ". No audio or video is sent.")
         }
     }

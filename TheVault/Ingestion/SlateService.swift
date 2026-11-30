@@ -26,7 +26,7 @@ final class SlateService {
 
     private let queue = DispatchQueue(label: "com.thevault.slates", qos: .utility)
     private var cancelled = false
-    private let reader = ClaudeSlateReader()
+    private let reader = AISlateReader()
     private let maxConcurrent = 4
 
     /// On-device detection. The caller passes only clips that need it.
@@ -48,48 +48,48 @@ final class SlateService {
         }
     }
 
-    /// Claude fallback for unclear / no-slate clips. Spends credits.
-    func readWithClaude(items: [MediaItem], apiKey: String) {
+    /// AI fallback for unclear / no-slate clips. Spends the user's credits.
+    func readWithAI(items: [MediaItem], ai: AIConfig) {
         guard !items.isEmpty else { delegate?.slatesDidFinish(self); return }
         cancelled = false
         Task.detached(priority: .userInitiated) { [weak self] in
-            await self?.runClaude(items: items, apiKey: apiKey)
+            await self?.runAI(items: items, ai: ai)
         }
     }
 
     func cancelAll() { cancelled = true }
 
-    private func runClaude(items: [MediaItem], apiKey: String) async {
+    private func runAI(items: [MediaItem], ai: AIConfig) async {
         let total = items.count
         var completed = 0
         var index = 0
-        var authFailed = false
+        var stopError: AIError?
         var otherFailures = 0
         let reader = self.reader
 
-        while index < items.count, !authFailed, !cancelled {
+        while index < items.count, stopError == nil, !cancelled {
             let chunk = Array(items[index..<min(index + maxConcurrent, items.count)])
             index += chunk.count
 
             let results = await withTaskGroup(
-                of: (UUID, Result<AISlateResult, AITaggerError>).self
-            ) { group -> [(UUID, Result<AISlateResult, AITaggerError>)] in
+                of: (UUID, Result<AISlateResult, AIError>).self
+            ) { group -> [(UUID, Result<AISlateResult, AIError>)] in
                 for item in chunk {
                     group.addTask {
                         // Include the tail when the head showed nothing.
                         let includeTail = item.slate.map { !$0.slateSeen && $0.visualReading == nil } ?? true
                         do {
                             let r = try await reader.read(item: item, transcript: item.slate?.transcript,
-                                                          includeTail: includeTail, apiKey: apiKey)
+                                                          includeTail: includeTail, ai: ai)
                             return (item.id, .success(r))
-                        } catch let e as AITaggerError {
+                        } catch let e as AIError {
                             return (item.id, .failure(e))
                         } catch {
-                            return (item.id, .failure(.badResponse))
+                            return (item.id, .failure(.badResponse(ai.provider)))
                         }
                     }
                 }
-                var acc: [(UUID, Result<AISlateResult, AITaggerError>)] = []
+                var acc: [(UUID, Result<AISlateResult, AIError>)] = []
                 for await r in group { acc.append(r) }
                 return acc
             }
@@ -97,9 +97,9 @@ final class SlateService {
             for (id, result) in results {
                 switch result {
                 case .success(let r):
-                    delegate?.slates(self, didReadWithAI: id, result: r, model: reader.modelName)
-                case .failure(.invalidKey):
-                    authFailed = true
+                    delegate?.slates(self, didReadWithAI: id, result: r, model: ai.model)
+                case .failure(let e) where e.stopsBatch:
+                    stopError = e
                 case .failure:
                     otherFailures += 1
                 }
@@ -109,10 +109,10 @@ final class SlateService {
             }
         }
 
-        if authFailed {
-            delegate?.slates(self, didFail: AITaggerError.invalidKey.message)
+        if let stopError {
+            delegate?.slates(self, didFail: stopError.errorDescription ?? "AI stopped.")
         } else if otherFailures > 0 {
-            delegate?.slates(self, didFail: "Claude couldn't read \(otherFailures) clip(s); they're unchanged.")
+            delegate?.slates(self, didFail: "\(ai.provider.shortName) couldn't read \(otherFailures) clip(s); they're unchanged.")
         }
         delegate?.slatesDidFinish(self)
     }

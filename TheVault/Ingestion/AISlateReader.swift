@@ -1,12 +1,13 @@
 //
-//  ClaudeSlateReader.swift
+//  AISlateReader.swift
 //  The Vault
 //
 //  Opt-in fallback for clips the on-device pass couldn't settle (blurry slate,
 //  conflicting readings, or no slate found). Sends a few frames from the head
 //  of the clip, one from the middle (so a no-slate clip can be named from what
 //  it shows), tail frames when relevant, plus the on-device transcript as a
-//  hint. Spends API credits, so it only runs when the user asks.
+//  hint, to the model chosen for "Read slates" (Claude, GPT or Gemini). Spends
+//  the user's API credits, so it only runs when they ask.
 //
 
 import Foundation
@@ -21,47 +22,27 @@ struct AISlateResult {
     var confidence: Double
 }
 
-struct ClaudeSlateReader {
-    /// Same model as the content tagger, to keep the app's cost profile.
-    let modelName = ClaudeContentTagger().modelName
-
-    func read(item: MediaItem, transcript: String?, includeTail: Bool,
-              apiKey: String) async throws -> AISlateResult {
+struct AISlateReader {
+    func read(item: MediaItem, transcript: String?, includeTail: Bool, ai: AIConfig) async throws -> AISlateResult {
         let frames = Self.frames(for: item, includeTail: includeTail)
-        guard !frames.isEmpty else { throw AITaggerError.noKeyframes }
-
-        var content: [[String: Any]] = []
-        for (label, data) in frames {
-            content.append(["type": "text", "text": label])
-            content.append(["type": "image",
-                            "source": ["type": "base64", "media_type": "image/jpeg",
-                                       "data": data.base64EncodedString()]])
-        }
+        guard !frames.isEmpty else { throw AIError.noKeyframes }
         var prompt = "Read the slate for this clip, if there is one, and describe the shot."
         if let transcript, !transcript.isEmpty {
             prompt += "\nOn-device speech recognition heard (may contain errors): \"\(transcript)\""
         }
-        content.append(["type": "text", "text": prompt])
-
-        let body: [String: Any] = [
-            "model": modelName,
-            "max_tokens": 300,
-            "system": Self.systemPrompt,
-            "output_config": ["format": ["type": "json_schema", "schema": Self.schema]],
-            "messages": [["role": "user", "content": content]]
-        ]
-        let data = try await ClaudeContentTagger.post(body: body, apiKey: apiKey)
-        guard let json = ClaudeContentTagger.structuredJSON(from: data) else { throw AITaggerError.badResponse }
+        let request = AIRequest(images: frames.map { (label: $0.0, jpeg: $0.1) },
+                                system: Self.systemPrompt, prompt: prompt, schema: Self.schema, maxTokens: 4096)
+        let json = try await AIClient.send(request, using: ai).json
 
         let scene = (json["scene"] as? String)?
             .trimmingCharacters(in: .whitespaces).uppercased()
-        let take = (json["take"] as? Int) ?? (json["take"] as? Double).map { Int($0) }
+        let take = (json["take"] as? NSNumber)?.intValue
         let desc = (json["shotDescription"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
         return AISlateResult(hasSlate: json["hasSlate"] as? Bool ?? false,
                              scene: (scene?.isEmpty ?? true) ? nil : scene,
                              take: (take ?? 0) > 0 ? take : nil,
                              shotDescription: (desc?.isEmpty ?? true) ? nil : desc,
-                             confidence: json["confidence"] as? Double ?? 0.5)
+                             confidence: (json["confidence"] as? NSNumber)?.doubleValue ?? 0.5)
     }
 
     // MARK: - Frames
