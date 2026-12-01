@@ -131,9 +131,9 @@ struct VaultCommands: Commands {
             Button("Mark Usable") { log?.setKeeper(.usable) }
                 .disabled(log?.hasSelection != true)
             Divider()
-            Button("Set Location…") { log?.setLocation() }
+            Button("Set Location…") { log?.setLocation?() }
                 .keyboardShortcut("l", modifiers: .command)
-                .disabled(log?.hasSelection != true)
+                .disabled(log?.hasSelection != true || log?.setLocation == nil)
             Menu("Shot Size") {
                 ForEach(Array((log?.shotSizes ?? ShotSize.defaults).prefix(9).enumerated()), id: \.offset) { i, size in
                     Button(ShotSize.longName(size).map { "\(size) — \($0)" } ?? size) { log?.setShotSize(size) }

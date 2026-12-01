@@ -972,7 +972,8 @@ struct LogCommands {
     let toggleNG: () -> Void
     let canEdit: Bool
     let edit: () -> Void
-    let setLocation: () -> Void
+    /// nil where the step has no location sheet (Selects).
+    let setLocation: (() -> Void)?
     let shotSizes: [String]
     let setShotSize: (String?) -> Void
 }

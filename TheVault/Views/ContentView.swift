@@ -118,7 +118,7 @@ struct ContentView: View {
 
     @ViewBuilder
     private var page: some View {
-        // A project opens on its own four steps (Footage → Log → Sketch → Hand Off).
+        // A project opens on its own steps (Footage → Log → Selects → Sketch → Hand Off).
         if case .project(let pid) = store.sidebarSelection {
             ProjectView(projectID: pid).id(pid)
         } else {

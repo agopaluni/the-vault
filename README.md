@@ -15,12 +15,15 @@ The app opens on a Home screen: **Continue** the project you were last in, start
 
 A project owns one or more **source folders** (SD card, SSD, internal or external drive). Those sources form a **pool** of available footage; the project itself is the **curated selection** you pick from that pool. Sources can be nicknamed, and a project's sources are kept separate from the library's.
 
-Every project is four steps, in the order the work happens before the edit (⌘1–⌘4; the project remembers where you were):
+Every project is a few steps, in the order the work happens before the edit (⌘1–⌘5 in a Film; the project remembers where you were):
 
 1. **Footage** — add the card or folder, then pick what belongs: ⊕/✓ on each clip, Add All, or select and Add. Clips on a disconnected drive sink to the end.
 2. **Log** — in a Film, Scenes & Takes (below), with the clips the reader was unsure of first. In other projects, flagged clips (To Review / Kept / Discarded) and clips by content, plus a one-click switch to film tools.
-3. **Sketch** — block out the cut (below).
-4. **Hand Off** — a file your editor opens directly, or renamed copies (below).
+3. **Selects** (Films only) — scene by scene, watch the takes and circle the best (below).
+4. **Sketch** — block out the cut (below).
+5. **Hand Off** — a file your editor opens directly, or renamed copies (below).
+
+Projects that aren't Films have no Selects step, so their Sketch and Hand Off are ⌘3 and ⌘4.
 
 **Read Footage** (⌘R, in the Log step's header) runs the free on-device pass (quality check, plus slates in a Film) on every clip not read yet. Rename, change type and delete live in the project's ⋯ menu and the sidebar; deleting asks first and is undoable.
 
@@ -56,10 +59,18 @@ In a Film, the **Log** step identifies each clip's scene and take — "1B T1" is
 - **Detail panel.** For a film clip it shows the scene/take with what the slate and the callout said, and sets rating, shot size and location.
 - Every reading is a suggestion: set or fix any clip by hand (type "1B T1" or "scene 1b take 1").
 
+### Selects (choose between takes, Film projects)
+One scene at a time: the scenes down the left (★ T3 once one has a circled take), the scene's takes in a row along the bottom, and a big player above them.
+
+- **Every take plays from its clap**, so stepping from T1 to T2 lines the performances up. *Play from* (top right) switches to the slate or the start of the clip.
+- **Keys:** ←/→ take, ↑/↓ scene, Space play/pause, R back to the clap, C circle, X NG, ↩ circle and jump to the next scene without a pick. ⌘K / ⇧⌘K, ⌘E and ⌃1–9 from the Log menu work here too.
+- **Compare (A)** pins the take you're on as A and plays it beside another take (B), both from their claps, together. Arrow through the other takes as B; click a speaker to choose whose sound you hear. A or ⎋ ends it.
+- Circling here is the same circle as everywhere else: the Sketch fills each setup with it and the hand-off marks it. More than one take can be circled. Clips still waiting for a slate check in Log show up once they're named.
+
 ### Sketch (rough-edit blocking)
 Every project has a **Sketch** step for blocking out the cut before you build it in your editor — not a player, a board of building blocks.
 
-- **Pick the keepers.** Circle the best takes (★) in Scenes & Takes, the bin, or by right-click.
+- **Pick the keepers.** Circle the best takes (★) in Selects, Scenes & Takes, the bin, or by right-click.
 - **Split into Scenes** makes one section per scene filled with its circled takes (or the latest take), plus its inserts — or start with an empty section.
 - **Arrange freely.** Drag blocks into any order and across sections: 1E before 1B, or interlace two scenes by reusing a take as often as you like (Duplicate). Every scene has its own colour, so interlacing reads at a glance.
 - **Swap Take** on any block tries another take of the same scene in place; **cards** stand in for titles, VO, or shots you still need; double-click a block for a note ("from 'I can't keep doing this'").
