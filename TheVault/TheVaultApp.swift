@@ -20,6 +20,8 @@ struct TheVaultApp: App {
         // First sandboxed launch: copy the existing library into the container
         // before LibraryStore / AppSettings read it.
         SandboxMigration.runIfNeeded()
+        // Start the updater (scheduled checks begin here).
+        _ = AppUpdater.shared
         #if DEBUG
         // `--slate-debug report.txt files…` runs the slate detector and quits
         // before any window or library is created (developer tool only).
@@ -73,6 +75,9 @@ struct VaultCommands: Commands {
     @FocusedValue(\.logCommands) private var log
 
     var body: some Commands {
+        CommandGroup(after: .appInfo) {
+            CheckForUpdatesButton()
+        }
         CommandGroup(replacing: .newItem) {
             Button("Add Source…") { SourcePicker.present(into: store) }
                 .keyboardShortcut("o", modifiers: .command)

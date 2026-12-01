@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Merged with the keys Xcode generates (GENERATE_INFOPLIST_FILE). -->
+
+	<!-- Sparkle: where updates are announced, and the public half of the key
+	     every update is signed with (scripts/setup_signing.sh). An update
+	     that isn't signed with the matching private key is refused. -->
+	<key>SUFeedURL</key>
+	<string>https://agopaluni.github.io/the-vault/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>yv7cfAH0Kpjo1p1T1LS7Aj+Zb2ok2b7Y6yF1131m+BY=</string>
+	<!-- Check once a day without asking first, like most Mac apps.
+	     The check sends nothing about the user (no system profile). -->
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUEnableSystemProfiling</key>
+	<false/>
+	<!-- Required in the App Sandbox: install through Sparkle's helper. -->
+	<key>SUEnableInstallerLauncherService</key>
+	<true/>
+</dict>
+</plist>

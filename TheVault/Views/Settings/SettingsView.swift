@@ -65,6 +65,10 @@ struct SettingsView: View {
 
             Divider()
 
+            UpdateSettingsSection()
+
+            Divider()
+
             HStack {
                 Text("Saved transcripts")
                 Spacer()

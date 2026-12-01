@@ -1,10 +1,12 @@
 #!/bin/bash
 # Build The Vault (Release) and package it as a drag-to-install DMG in dist/.
+# To publish it (GitHub release + update feed) use scripts/release.sh.
 #
 # Usage:
-#   ./make_dmg.sh                         # unsigned (ad-hoc) DMG
+#   ./make_dmg.sh                         # signed with the release certificate
+#                                         # (scripts/setup_signing.sh)
 #   DEVELOPER_ID="Developer ID Application: Your Name (TEAMID)" \
-#   NOTARY_PROFILE=thevault ./make_dmg.sh # signed + notarized + stapled
+#   NOTARY_PROFILE=thevault ./make_dmg.sh # Developer ID + notarized + stapled
 #
 # Signing needs an Apple Developer Program membership and a "Developer ID
 # Application" certificate in your keychain. NOTARY_PROFILE is a keychain
@@ -42,6 +44,7 @@ python3 gen_pbxproj.py
 
 echo "Building whisper.cpp (first time only)..."
 ./scripts/build_whisper.sh
+./scripts/fetch_sparkle.sh
 
 echo "Building (Release, universal)..."
 xcodebuild -project TheVault.xcodeproj -target "The Vault" -configuration Release \
@@ -55,14 +58,7 @@ if codesign -d --entitlements - "$APP" 2>/dev/null | grep -q get-task-allow; the
   echo "error: Release build still has get-task-allow." >&2; exit 1
 fi
 
-if [ -n "${DEVELOPER_ID:-}" ]; then
-  echo "Signing with: $DEVELOPER_ID"
-  codesign --force --options runtime --timestamp \
-    --entitlements TheVault/TheVault.entitlements --sign "$DEVELOPER_ID" "$APP"
-  codesign --verify --strict --verbose=2 "$APP"
-else
-  echo "No DEVELOPER_ID set: shipping the ad-hoc signed build (unsigned for Gatekeeper)."
-fi
+./scripts/sign_app.sh "$APP"
 
 echo "Staging DMG contents..."
 cp -R "$APP" "$STAGE_DIR/"
@@ -79,6 +75,9 @@ The Vault isn't notarized by Apple yet, so the first time you open it macOS
 says it can't check it for malicious software. Click Done, open System
 Settings > Privacy & Security, scroll down and click "Open Anyway" next to
 The Vault, then confirm. You only do this once.
+
+After that, The Vault updates itself: when a new version is out it offers to
+install it (The Vault > Check for Updates).
 
 The Vault never changes your footage. It reads only folders you pick, and runs
 in the macOS App Sandbox. AI features are optional and need your own Claude,
