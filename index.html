@@ -166,7 +166,7 @@
     </li>
     <li>
       <h3>Allow it the first time you open it</h3>
-      <p>The Vault isn't notarized by Apple yet, so macOS stops the first launch with "Apple could not verify The Vault is free of malware". Click <b>Done</b>, open <b>System Settings ▸ Privacy &amp; Security</b>, scroll down, click <b>Open Anyway</b> next to The Vault and confirm. You only do this once.</p>
+      <p>The Vault isn't notarized by Apple yet, so macOS stops the first launch with "Apple could not verify The Vault is free of malware". Click <b>Done</b>, open <b>System Settings ▸ Privacy &amp; Security</b>, scroll down, click <b>Open Anyway</b> next to The Vault and confirm. You only do this once: after that, The Vault installs its own updates.</p>
       <p class="aside">Why it's safe to allow: the app runs in Apple's App Sandbox, can only read the folders you pick, and the <a href="https://github.com/agopaluni/the-vault">full source is public</a>.</p>
     </li>
     <li>
@@ -202,7 +202,7 @@
     <li><b>Never changes your files.</b> Originals are only ever read. Names, tags and slates live in The Vault's own library; exports are copies.</li>
     <li><b>Works offline.</b> Slates, speech, analysis and hand-off all run on your Mac. No account, no sign-in, no analytics.</li>
     <li><b>Sandboxed.</b> macOS only lets The Vault read folders you picked and write where you choose.</li>
-    <li><b>Only three things ever use the internet, and you control all of them:</b> AI actions with your own key, which ask first and list what they send; the one-time Whisper model download; and Apple's place-name lookup for GPS-tagged clips, which you can turn off in Settings ▸ Privacy.</li>
+    <li><b>Only four things ever use the internet, and you control all of them:</b> AI actions with your own key, which ask first and list what they send; the one-time Whisper model download; Apple's place-name lookup for GPS-tagged clips; and a once-a-day check of this site for a new version, which sends nothing about you. The last two can be turned off in Settings ▸ Privacy.</li>
   </ul>
 </section>
 
@@ -223,6 +223,7 @@
   <details><summary>Which AI should I use?</summary><p>Whichever you already have a key for: Claude, GPT and Gemini all work. Within a provider, the larger model reads difficult slates noticeably better and costs more; the smaller one is the cheap default for clear slates. You can set a different model for each task in Settings ▸ AI.</p></details>
   <details><summary>Why does macOS warn me when I first open it?</summary><p>The Vault isn't notarized by Apple yet, so macOS asks you to confirm it the first time. The steps are under <a href="#setup">Setup</a>; you do them once.</p></details>
   <details><summary>Will it get slate readings wrong?</summary><p>Sometimes, which is why every reading is a suggestion. It shows how it read each clip (slate, callout, AI) and puts the unsure ones in front of you. Your correction always wins and everything is undoable.</p></details>
+  <details><summary>How do updates work?</summary><p>Like most Mac apps: once a day The Vault checks this site for a new version and, when there is one, shows what changed with <b>Install Update</b>, <b>Remind Me Later</b> and <b>Skip This Version</b>. You can also check any time from <b>The Vault ▸ Check for Updates…</b>. Every update is signed, and the app refuses one that isn't. Your library, tags and slates carry over. If you saved an AI key, macOS may ask for your Mac password once after an update before The Vault can use the key again; choose <b>Always Allow</b>. (Version 1.0 has no updater, so download 1.1 once by hand.)</p></details>
   <details><summary>Windows or Linux?</summary><p>Not yet. It's built on macOS's own video, text and speech recognition, and needs macOS 13 Ventura or later.</p></details>
   <details><summary>What happens if I unplug the card?</summary><p>Your log stays, with saved frames. Plug it back in to play the clips, or copy the card to a drive and point The Vault at the copy with Locate…; everything carries over without re-reading.</p></details>
 </section>
