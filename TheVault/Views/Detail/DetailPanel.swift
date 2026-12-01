@@ -116,7 +116,9 @@ private struct FilmInspector: View {
                     .controlSize(.small)
                     .help("Scene & take, insert, room tone or no slate (⌘E)")
             }
-            if let slate = item.slate, item.slateOverride == nil,
+            if item.slateOverride == nil, item.slate?.status == .needsReview {
+                reviewChoices
+            } else if let slate = item.slate, item.slateOverride == nil,
                slate.visualReading != nil || slate.audioReading != nil {
                 HStack(spacing: 10) {
                     if let v = slate.visualReading { Label("Slate \(v.label)", systemImage: "camera.viewfinder") }
@@ -160,6 +162,74 @@ private struct FilmInspector: View {
         }
     }
 
+    // MARK: Needs your eye
+
+    /// The readings that disagree, side by side, each one click to accept,
+    /// next to the picture and sound you can check them against. Choosing
+    /// moves on to the next clip to check.
+    @ViewBuilder
+    private var reviewChoices: some View {
+        let slate = item.slate
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Play the start of the clip, then pick the right reading.")
+                .font(.caption).foregroundStyle(Theme.textTertiary)
+            VStack(spacing: 6) {
+                if let v = slate?.visualReading, let scene = v.scene, v.take != nil {
+                    choice("Use slate", detail: v.label, symbol: "camera.viewfinder",
+                           SceneTake(scene: scene, take: v.take))
+                }
+                if let a = slate?.audioReading, let scene = a.scene, a.take != nil,
+                   a != slate?.visualReading {
+                    choice("Use what was heard", detail: a.label, symbol: "waveform",
+                           SceneTake(scene: scene, take: a.take))
+                }
+                if let best = slate?.sceneTake, best.take != nil,
+                   SlateReading(scene: best.scene, take: best.take) != slate?.visualReading,
+                   SlateReading(scene: best.scene, take: best.take) != slate?.audioReading {
+                    choice("Confirm best guess", detail: best.label, symbol: "checkmark.circle", best)
+                }
+            }
+            HStack(spacing: 8) {
+                Button("Something else…") { editing = true }
+                    .help("Type the scene and take, or mark it an insert, room tone or no slate (⌘E)")
+                Spacer()
+                Text("Next clip to check ⌘]").font(.caption2).foregroundStyle(Theme.textTertiary)
+            }
+            .controlSize(.small)
+        }
+    }
+
+    private func choice(_ title: String, detail: String, symbol: String, _ st: SceneTake) -> some View {
+        Button {
+            store.setSlateOverride(.sceneTake(st), for: [item.id])
+            showNextToCheck()
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: symbol).frame(width: 16).foregroundStyle(Theme.textTertiary)
+                Text(title).foregroundStyle(Theme.textSecondary)
+                Spacer()
+                Text(detail).font(.system(size: 13, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(Theme.textPrimary)
+            }
+            .padding(.horizontal, 10).padding(.vertical, 7)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .background(RoundedRectangle(cornerRadius: 7).fill(Theme.surface))
+        .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Theme.stroke))
+        .accessibilityLabel("\(title): \(detail)")
+    }
+
+    /// After a decision, open the next clip in this film that still needs one.
+    private func showNextToCheck() {
+        let pending = store.items(inProject: projectID).filter {
+            $0.id != item.id && $0.slateOverride == nil && $0.slate?.status == .needsReview
+        }
+        guard let next = store.sortedBySceneTake(pending).first else { return }
+        store.selection = [next.id]
+        store.detailItemID = next.id
+    }
+
     private var statusLine: String {
         if item.slateOverride != nil { return "Set by you" }
         switch item.effectiveSlateStatus {
@@ -188,7 +258,10 @@ private struct PreviewArea: View {
         case .photo: PhotoPreview(item: item)
         // Open the clip's source first: AVPlayer reads lazily for as long as
         // it plays, and the source's scope stays open while it's in the library.
-        case .video: VideoPreview(url: SourceAccess.shared.withAccess(to: item) { item.url })
+        case .video: VideoPreview(url: SourceAccess.shared.withAccess(to: item) { item.url },
+                                  // A clip to check opens on its slate: a moment before the clap.
+                                  start: item.slateOverride == nil && item.effectiveSlateStatus == .needsReview
+                                      ? max(0, (item.slate?.clapTime ?? 0) - 1.5) : 0)
         }
     }
 }
@@ -238,12 +311,13 @@ private struct PhotoPreview: View {
 /// `AVPlayerView` avoids that code path entirely.
 private struct VideoPreview: NSViewRepresentable {
     let url: URL
+    var start: Double = 0
 
     func makeNSView(context: Context) -> AVPlayerView {
         let view = AVPlayerView()
         view.controlsStyle = .inline
         view.videoGravity = .resizeAspect
-        view.player = AVPlayer(url: url)
+        view.player = player()
         context.coordinator.currentURL = url
         return view
     }
@@ -252,9 +326,17 @@ private struct VideoPreview: NSViewRepresentable {
         // Switch the player only when the selected clip actually changes.
         if context.coordinator.currentURL != url {
             view.player?.pause()
-            view.player = AVPlayer(url: url)
+            view.player = player()
             context.coordinator.currentURL = url
         }
+    }
+
+    private func player() -> AVPlayer {
+        let p = AVPlayer(url: url)
+        if start > 0 {
+            p.seek(to: CMTime(seconds: start, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        }
+        return p
     }
 
     static func dismantleNSView(_ view: AVPlayerView, coordinator: Coordinator) {

@@ -315,6 +315,15 @@ struct SlatesView: View {
     private func row(_ item: MediaItem, showLocation: Bool = false) -> some View {
         SlateRow(item: item, showLocation: showLocation,
                  onEdit: { kind in editing = SlateEditRequest(item: item, kind: kind) })
+            // A drag handler on a List row can swallow a plain click, so make
+            // the click select the clip and open it in the panel explicitly.
+            // ⌘/⇧-clicks are left to the List's own multi-selection.
+            .simultaneousGesture(TapGesture().onEnded {
+                let mods = NSEvent.modifierFlags
+                guard !mods.contains(.command), !mods.contains(.shift) else { return }
+                store.selection = [item.id]
+                store.detailItemID = item.id
+            })
             .onDrag {
                 if !store.selection.contains(item.id) { store.selection = [item.id] }
                 return MediaDrag.itemProvider(for: item)
