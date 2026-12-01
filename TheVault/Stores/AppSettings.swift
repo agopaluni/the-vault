@@ -77,9 +77,18 @@ final class AppSettings: ObservableObject {
     func providerName(for task: AITask) -> String { choices[task]?.provider.shortName ?? "AI" }
 
     /// Everything needed to call the model for a task, reading the key now.
-    func aiConfig(for task: AITask) -> AIConfig? {
-        guard let c = choices[task], let key = KeychainStore.get(account: c.provider.keychainAccount) else { return nil }
+    /// The read happens off the main thread: after an update macOS may ask for
+    /// the Mac password before releasing the key, and the app must stay
+    /// responsive while that prompt is up.
+    func aiConfig(for task: AITask) async -> AIConfig? {
+        guard let c = choices[task], let key = await Self.readKey(c.provider) else { return nil }
         return AIConfig(provider: c.provider, model: c.model, apiKey: key)
+    }
+
+    /// Read a stored key without blocking the main thread.
+    nonisolated static func readKey(_ provider: AIProvider) async -> String? {
+        let account = provider.keychainAccount
+        return await Task.detached(priority: .userInitiated) { KeychainStore.get(account: account) }.value
     }
 
     func saveKey(_ key: String, for provider: AIProvider) {
@@ -124,7 +133,7 @@ final class AppSettings: ObservableObject {
     /// Fetch the models this key can use. Needs the key, so it may prompt for
     /// the Keychain once; only called from Settings or right after saving a key.
     func refreshModels(_ provider: AIProvider) async {
-        guard let key = KeychainStore.get(account: provider.keychainAccount) else { return }
+        guard let key = await Self.readKey(provider) else { return }
         do {
             let list = try await AIClient.listModels(provider, apiKey: key)
             models[provider] = list

@@ -172,11 +172,13 @@ struct SlatesView: View {
                 if aiCount > 0 {
                     KeyButton("Ask \(ai) (\(aiCount))",
                               help: "Send \(aiCount) clip(s) the on-device pass couldn't settle to \(ai). Uses your API credits. A larger model reads hard slates better (Settings ▸ AI).") {
-                        let config = settings.aiConfig(for: .slates)
-                        AIConsent.request(AISend(to: config,
-                            what: "a few frames from the start of \(aiCount) clip\(aiCount == 1 ? "" : "s") and what was said on set as they began") {
-                            if let config { store.readSlatesWithAI(b.ids, ai: config) }
-                        }, pending: $aiSend)
+                        Task {
+                            guard let config = await settings.aiConfig(for: .slates) else { return }
+                            AIConsent.request(AISend(to: config,
+                                what: "a few frames from the start of \(aiCount) clip\(aiCount == 1 ? "" : "s") and what was said on set as they began") {
+                                store.readSlatesWithAI(b.ids, ai: config)
+                            }, pending: $aiSend)
+                        }
                     }
                     .disabled(store.isDetectingSlates)
                 }
