@@ -35,12 +35,17 @@ if grep -q "<sparkle:version>$BUILD</sparkle:version>" site/appcast.xml; then
 fi
 
 echo "== The Vault $VERSION (build $BUILD) =="
-./make_dmg.sh
+# SKIP_BUILD=1 reuses a DMG make_dmg.sh just built for this version.
+[ -n "${SKIP_BUILD:-}" ] || ./make_dmg.sh
 DMG="dist/TheVault-$VERSION.dmg"
-APP_SIGNER="$(hdiutil attach -nobrowse -readonly "$DMG" | tail -1 | cut -f3-)"
-codesign -dvv "$APP_SIGNER/The Vault.app" 2>&1 | grep -qE "^Authority=(The Vault Release Signing|Developer ID Application)" \
-  || { hdiutil detach "$APP_SIGNER" -quiet; echo "error: the app in the DMG isn't release-signed." >&2; exit 1; }
-hdiutil detach "$APP_SIGNER" -quiet
+MOUNT="$(hdiutil attach -nobrowse -readonly "$DMG" | tail -1 | cut -f3-)"
+SIGNER="$(codesign -dvv "$MOUNT/The Vault.app" 2>&1 || true)"
+SHIPPED="$(plutil -extract CFBundleVersion raw "$MOUNT/The Vault.app/Contents/Info.plist")"
+hdiutil detach "$MOUNT" -quiet
+if ! printf '%s\n' "$SIGNER" | grep -Eq "^Authority=(The Vault Release Signing|Developer ID Application)"; then
+  echo "error: the app in the DMG isn't release-signed." >&2; exit 1
+fi
+[ "$SHIPPED" = "$BUILD" ] || { echo "error: the DMG holds build $SHIPPED, not $BUILD." >&2; exit 1; }
 
 STAGE="$(mktemp -d)"; trap 'rm -rf "$STAGE"' EXIT
 cp "$DMG" "$STAGE/TheVault.dmg"
