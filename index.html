@@ -69,13 +69,14 @@
 </section>
 
 <section class="steps" id="how" aria-labelledby="how-h">
-  <h2 id="how-h">Four steps, the order you already work in.</h2>
-  <p class="intro">Every project in The Vault is the same four tabs. Each has one job and one obvious button.</p>
-  <div class="tabs" role="tablist" aria-label="The four steps">
+  <h2 id="how-h">Five steps, the order you already work in.</h2>
+  <p class="intro">Every film in The Vault is the same five tabs. Each has one job and one obvious button.</p>
+  <div class="tabs" role="tablist" aria-label="The five steps">
     <button role="tab" id="t-footage" aria-controls="p-footage" aria-selected="true">Footage <kbd>⌘1</kbd></button>
     <button role="tab" id="t-log" aria-controls="p-log" aria-selected="false" tabindex="-1">Log <kbd>⌘2</kbd></button>
-    <button role="tab" id="t-sketch" aria-controls="p-sketch" aria-selected="false" tabindex="-1">Sketch <kbd>⌘3</kbd></button>
-    <button role="tab" id="t-handoff" aria-controls="p-handoff" aria-selected="false" tabindex="-1">Hand Off <kbd>⌘4</kbd></button>
+    <button role="tab" id="t-selects" aria-controls="p-selects" aria-selected="false" tabindex="-1">Selects <kbd>⌘3</kbd></button>
+    <button role="tab" id="t-sketch" aria-controls="p-sketch" aria-selected="false" tabindex="-1">Sketch <kbd>⌘4</kbd></button>
+    <button role="tab" id="t-handoff" aria-controls="p-handoff" aria-selected="false" tabindex="-1">Hand Off <kbd>⌘5</kbd></button>
   </div>
 
   <div class="panel" role="tabpanel" id="p-footage" aria-labelledby="t-footage">
@@ -100,7 +101,7 @@
       <h3>Scenes and takes, read for you.</h3>
       <p>Read Footage looks at the clapperboard in the first seconds of each clip and listens to the second AC's callout, "scene two D, take three". The picture is read by macOS's own text recognition and the callout by Whisper, both running on your Mac. Nothing is uploaded.</p>
       <p>On the <em>More Or Less</em> card, Whisper heard 79% of the spoken slates exactly right, against 22% for the Mac's built-in speech recognition. Together with the slate in the picture, 82% of takes came out named correctly before anyone touched them.</p>
-      <p>It then checks every reading against how your shoot names scenes, and asks you only about the clips it isn't sure of. Circle the keepers with <kbd>⌘K</kbd>, mark NG with <kbd>⇧⌘K</kbd>.</p>
+      <p>It then checks every reading against how your shoot names scenes, and asks you only about the clips it isn't sure of.</p>
     </div>
     <div class="demo rows" aria-hidden="true">
       <div class="sh"><i style="--c:#F472B6"></i>Scene 2D<span>Washington Square Park bench</span></div>
@@ -113,10 +114,25 @@
     </div>
   </div>
 
+  <div class="panel" role="tabpanel" id="p-selects" aria-labelledby="t-selects" hidden>
+    <div class="copy">
+      <h3>Watch the takes. Circle the best.</h3>
+      <p>Go scene by scene. Each scene's takes sit in a row under a big player, and every take starts at its clap, so stepping from take one to take two lines the performances up.</p>
+      <p>Arrow keys move between takes and scenes. <kbd>C</kbd> circles a take, <kbd>X</kbd> marks it NG, <kbd>↩</kbd> circles it and jumps to the next scene without a pick. Torn between two? Compare plays them side by side, started together from the clap.</p>
+    </div>
+    <div class="demo rows" aria-hidden="true">
+      <div class="sh"><i style="--c:#F472B6"></i>Scene 2D<span>3 takes</span></div>
+      <div class="row"><b class="mono">2D T1</b><span>NG</span><em>1:35</em></div>
+      <div class="row"><b class="mono">2D T2</b><span>A · from the clap</span><em>1:10</em></div>
+      <div class="row"><b class="mono">2D T3 <svg class="ic star"><use href="#i-star"/></svg></b><span>B · from the clap</span><em>1:41</em></div>
+      <div class="sh"><i style="--c:#60A5FA"></i>Scene 2H<span>next without a pick</span></div>
+    </div>
+  </div>
+
   <div class="panel" role="tabpanel" id="p-sketch" aria-labelledby="t-sketch" hidden>
     <div class="copy">
       <h3>Block out the cut before you open the NLE.</h3>
-      <p>Drag takes into sections to sketch the order of the film. Split into Scenes builds a first pass from the log. Group a run of shots, interlace two scenes, leave a dashed card where a shot is still missing.</p>
+      <p>Drag takes into sections to sketch the order of the film. Split into Scenes builds a first pass from your circled takes. Group a run of shots, interlace two scenes, leave a dashed card where a shot is still missing.</p>
       <p>Have a script? Structure from Script reads Final Draft, PDF, Word or Fountain, plus an Excel or CSV shot list, and lines your takes up with it.</p>
     </div>
     <div class="demo board" aria-hidden="true">
