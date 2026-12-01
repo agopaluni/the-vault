@@ -197,13 +197,15 @@ struct StructureSheet: View {
                 .toggleStyle(.checkbox).controlSize(.small)
                 .help("Also show \(ai) one small frame per setup — better when there's no shot list")
             Button("Refine with \(ai)" + (cost.map { String(format: " (~$%.2f)", max($0, 0.01)) } ?? "")) {
-                let config = settings.aiConfig(for: .structure)
-                AIConsent.request(AISend(to: config,
-                    what: "the script text, a transcript of what each setup covers"
-                        + (sendFrames ? " and one frame per setup" : "")
-                        + " (no audio or video)") {
-                    if let config { store.refineStructure(projectID, ai: config, frames: sendFrames) }
-                }, pending: $aiSend)
+                Task {
+                    guard let config = await settings.aiConfig(for: .structure) else { return }
+                    AIConsent.request(AISend(to: config,
+                        what: "the script text, a transcript of what each setup covers"
+                            + (sendFrames ? " and one frame per setup" : "")
+                            + " (no audio or video)") {
+                        store.refineStructure(projectID, ai: config, frames: sendFrames)
+                    }, pending: $aiSend)
+                }
             }
             .controlSize(.small)
             .disabled(!settings.isReady(.structure) || store.isRefiningStructure || store.isReadingDialogue || project?.script == nil)

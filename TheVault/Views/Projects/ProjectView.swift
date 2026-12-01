@@ -146,11 +146,13 @@ struct ProjectView: View {
             let candidates = store.enrichmentCandidates(Set(items.map(\.id))).count
             let ai = settings.providerName(for: .tagging)
             Button(store.isEnhancing ? "Tagging with \(ai)…" : "Tag Content with \(ai) (\(candidates))…") {
-                let config = settings.aiConfig(for: .tagging)
-                AIConsent.request(AISend(to: config,
-                    what: "up to 3 small frames from each of \(candidates) clip\(candidates == 1 ? "" : "s")") {
-                    if let config { store.enhanceItems(Set(items.map(\.id)), ai: config) }
-                }, pending: $aiSend)
+                Task {
+                    guard let config = await settings.aiConfig(for: .tagging) else { return }
+                    AIConsent.request(AISend(to: config,
+                        what: "up to 3 small frames from each of \(candidates) clip\(candidates == 1 ? "" : "s")") {
+                        store.enhanceItems(Set(items.map(\.id)), ai: config)
+                    }, pending: $aiSend)
+                }
             }
             .disabled(!settings.isReady(.tagging) || store.isEnhancing || candidates == 0)
             Button("Remove All Clips from \(isFilm ? "Film" : "Project")…") { confirmClear = true }
