@@ -2,7 +2,7 @@
 //  TutorialView.swift
 //  The Vault
 //
-//  A short guided tour: what The Vault does, the four steps of a project, and
+//  A short guided tour: what The Vault does, the steps of a project, and
 //  the one thing that needs setting up yourself (an AI key, optional).
 //  Shown once on first launch; reopen it from Help ▸ The Vault Tutorial or
 //  the link on Home.
@@ -46,20 +46,26 @@ enum Tutorial {
         Page(id: 3, symbol: "list.bullet.rectangle", eyebrow: "Step 2 · Log",
              title: "Scenes and takes, read for you.",
              body: "Read Footage looks at the clapperboard and listens to the spoken callout (\u{201C}Scene 1B, take 2\u{201D}) — on your Mac — and groups clips by scene.",
-             points: [("checkmark.circle", "Circle a take ⌘K, mark NG ⇧⌘K, fix a slate ⌘E."),
+             points: [("pencil", "Fix a slate ⌘E; it's undoable and never renames the file."),
                       ("questionmark.circle", "Next clip to check ⌘] jumps to the ones it wasn't sure about."),
                       ("sparkles", "Still unsure? Ask AI can read the slate from a few frames (optional, see the last page).")]),
-        Page(id: 4, symbol: "rectangle.3.group", eyebrow: "Step 3 · Sketch",
+        Page(id: 4, symbol: "star.square.on.square", eyebrow: "Step 3 · Selects",
+             title: "Choose your takes, scene by scene.",
+             body: "Each scene's takes line up under a big player, and every take starts at its clap, so you can step through the performances side by side.",
+             points: [("star", "C circles a take, X marks it NG, ↩ circles it and moves to the next scene."),
+                      ("rectangle.split.2x1", "Compare (A) plays two takes next to each other, started together from the clap."),
+                      ("film", "Films only. Other projects go straight from Log to Sketch.")]),
+        Page(id: 5, symbol: "rectangle.3.group", eyebrow: "Step 4 · Sketch",
              title: "Lay out a rough cut.",
              body: "Drag takes into sections to sketch the order of the edit. Split into Scenes builds it for you from the log.",
              points: [("doc.text", "Structure from Script reads your screenplay (Final Draft, PDF, Word, Fountain) and shot list (Excel, CSV) and lines clips up with it."),
                       ("arrow.uturn.backward", "Everything is undoable, and nothing touches the files.")]),
-        Page(id: 5, symbol: "shippingbox", eyebrow: "Step 4 · Hand Off",
+        Page(id: 6, symbol: "shippingbox", eyebrow: "Step 5 · Hand Off",
              title: "Give your editor a head start.",
              body: "Save an XML for Premiere Pro, DaVinci Resolve or Final Cut Pro: bins per scene, clips named like 1B T2, circled takes marked, real timecode.",
              points: [("doc.on.doc", "Or copy the clips out with readable names and a SlateLog.csv."),
                       ("hand.draw", "Or drag the Sketch straight into a bin or timeline, in order.")]),
-        Page(id: 6, symbol: "key", eyebrow: "Optional · AI",
+        Page(id: 7, symbol: "key", eyebrow: "Optional · AI",
              title: "Bring your own AI key: Claude, GPT or Gemini.",
              body: "Three extras use an AI model: Ask AI (read unclear slates), Tag Content, and Refine Structure (build the sketch from your script). Everything else works without one. Use whichever provider you already pay for.",
              points: [("1.circle", "Create a key with Anthropic (Claude), OpenAI (GPT) or Google AI Studio (Gemini). They bill you directly, per use."),

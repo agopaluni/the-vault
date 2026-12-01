@@ -2,15 +2,17 @@
 //  ProjectView.swift
 //  The Vault
 //
-//  A project is four steps, in the order the work happens before the edit:
+//  A project is a few steps, in the order the work happens before the edit:
 //
 //   1 Footage  — add the card/folder, pick what belongs in the project.
 //   2 Log      — films: scenes & takes (fix only what the machine is unsure
-//                of, circle keepers). Other projects: flagged clips + content.
-//   3 Sketch   — block out the cut.
-//   4 Hand Off — a file your editor opens, or renamed copies.
+//                of). Other projects: flagged clips + content.
+//   3 Selects  — films only: scene by scene, choose between the takes.
+//   4 Sketch   — block out the cut.
+//   5 Hand Off — a file your editor opens, or renamed copies.
 //
-//  ⌘1–⌘4 jump between steps; the project remembers the step you were on.
+//  ⌘1–⌘5 (⌘1–⌘4 for non-film projects, which have no Selects) jump between
+//  steps; the project remembers the step you were on.
 //
 
 import SwiftUI
@@ -22,13 +24,13 @@ struct ProjectView: View {
     let projectID: UUID
 
     enum Step: String, CaseIterable, Identifiable {
-        case footage, log, sketch, handOff
+        case footage, log, selects, sketch, handOff
         var id: String { rawValue }
-        var number: Int { (Self.allCases.firstIndex(of: self) ?? 0) + 1 }
         var title: String {
             switch self {
             case .footage: return "Footage"
             case .log: return "Log"
+            case .selects: return "Selects"
             case .sketch: return "Sketch"
             case .handOff: return "Hand Off"
             }
@@ -44,6 +46,9 @@ struct ProjectView: View {
     private var isFilm: Bool { project?.type == .film }
     private var items: [MediaItem] { store.items(inProject: projectID) }
     private var noun: String { isFilm ? "film" : "project" }
+    /// Selects is for films: other projects have no scenes and takes to choose between.
+    private var steps: [Step] { isFilm ? Step.allCases : Step.allCases.filter { $0 != .selects } }
+    private func number(_ s: Step) -> Int { (steps.firstIndex(of: s) ?? 0) + 1 }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -93,6 +98,10 @@ struct ProjectView: View {
             if items.isEmpty { needsFootage("Pick the clips that belong in this \(noun) first.") }
             else if isFilm { SlatesView(projectID: projectID) }
             else { NonFilmLogView(projectID: projectID) }
+        case .selects:
+            if items.isEmpty { needsFootage("Selects lines up the takes of each scene in this \(noun).") }
+            else if isFilm { SelectsView(projectID: projectID, openLog: { step = .log }) }
+            else { NonFilmLogView(projectID: projectID) }
         case .sketch:
             if items.isEmpty { needsFootage("The Sketch is built from the clips in this \(noun).") }
             else { SketchView(projectID: projectID) }
@@ -124,7 +133,7 @@ struct ProjectView: View {
                     .lineLimit(1)
                     .help(project.map(subtitle) ?? "")
                 HStack(spacing: 0) {
-                    ForEach(Step.allCases) { stepTab($0) }
+                    ForEach(steps) { stepTab($0) }
                 }
             }
         } trailing: {
@@ -185,8 +194,8 @@ struct ProjectView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .keyboardShortcut(KeyEquivalent(Character("\(s.number)")), modifiers: .command)
-        .help("\(s.title) (⌘\(s.number))")
+        .keyboardShortcut(KeyEquivalent(Character("\(number(s))")), modifiers: .command)
+        .help("\(s.title) (⌘\(number(s)))")
         .accessibilityLabel("\(s.title)" + (badge.map { ", \($0)" } ?? ""))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -204,7 +213,7 @@ struct ProjectView: View {
             }
             let flagged = items.filter { !$0.qualityFlags.isEmpty && $0.effectiveReviewState == .unreviewed }.count
             return flagged > 0 ? "\(flagged) flagged" : nil
-        case .sketch, .handOff:
+        case .selects, .sketch, .handOff:
             return nil
         }
     }

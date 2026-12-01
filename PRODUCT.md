@@ -27,8 +27,8 @@ It reads the footage itself — the slate in the picture, the 2nd AC's spoken ca
 ## Operating Context
 
 - **Moment of use:** before editing. The card has already been shot; the job is sort → select → sketch → hand off.
-- **Workflow in order:** add the card/folder → pick what belongs in the film → read slates → fix the clips that need review → circle keepers / mark NG, tag shot sizes and locations → sketch the cut (sections, groups, interlacing) → hand off an XML/FCPXML to the NLE.
-- **Information architecture (2026-11 UX pass):** every project is four steps — Footage → Log → Sketch → Hand Off (⌘1–⌘4) — each with one primary action.
+- **Workflow in order:** add the card/folder → pick what belongs in the film → read slates → fix the clips that need review → tag shot sizes and locations → choose between takes scene by scene (circle keepers / mark NG) → sketch the cut (sections, groups, interlacing) → hand off an XML/FCPXML to the NLE.
+- **Information architecture (2026-11 UX pass, Selects added 2026-12):** every project is a few steps, each with one primary action — Footage → Log → Selects → Sketch → Hand Off (⌘1–⌘5) for Films; non-film projects have no Selects (⌘1–⌘4).
 - **Environment:** a dim edit room; footage judged on screen; external drives and SD cards mount and unmount.
 - **Tools beside it:** Premiere Pro, DaVinci Resolve, Final Cut Pro, Finder.
 

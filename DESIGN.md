@@ -294,7 +294,7 @@ Twelve hues (`scene-01`…`scene-12`) assigned to a scene by a stable hash, so "
 
 A macOS split view with a hidden title bar: sidebar (200–300pt, floating on macOS 26), the page, and an optional 360pt detail panel. The window's minimum is 1040pt.
 
-**One bar of chrome per page.** Every page starts with a 52pt **page header** (Panel Charcoal, hairline below) that is also the window's drag area: title, navigation (a project's four steps), and that page's buttons in a tray on the right. Under it, at most one 38pt **context line** (Edit-Bay Black) for counts on the left and view controls on the right (search, filters, scope, ⋯). There is no window toolbar and no status bar; progress shows inside the primary button.
+**One bar of chrome per page.** Every page starts with a 52pt **page header** (Panel Charcoal, hairline below) that is also the window's drag area: title, navigation (a project's steps), and that page's buttons in a tray on the right. Under it, at most one 38pt **context line** (Edit-Bay Black) for counts on the left and view controls on the right (search, filters, scope, ⋯). There is no window toolbar and no status bar; progress shows inside the primary button.
 
 A step hands its buttons to the project header (`.stepActions`), so the header never grows a second row. Notices ("ASG_V60 is disconnected…") are a single bordered line under the bars, said once, never stamped on every item.
 
@@ -335,7 +335,7 @@ One vocabulary, defined in `Views/Common/Chrome.swift`:
 - 16:9 tiles (6pt radius), because footage is 16:9. A soft bottom scrim carries what it is on the left (scene/take in SF Mono, "Room tone", or the time) and the runtime on the right. Only marks that need noticing sit at the top: quality flags (left), NG and the circled star (right). Selection is a 2pt amber ring.
 
 ### Project steps
-- Plain tabs in the page header after the project name: Footage, Log, Sketch, Hand Off (⌘1–⌘4). The current tab is Text Primary with a 2pt amber underline on the header's bottom edge; others are Text Tertiary. A tab only gets a label when something needs attention ("3 to check", Warning).
+- Plain tabs in the page header after the project name: Footage, Log, Selects (Films only), Sketch, Hand Off (⌘1–⌘5; ⌘1–⌘4 without Selects). The current tab is Text Primary with a 2pt amber underline on the header's bottom edge; others are Text Tertiary. A tab only gets a label when something needs attention ("3 to check", Warning).
 - The project's ⋯ menu (rename, type, delete, Claude tagging) is the last item in the header.
 
 ### Lists
