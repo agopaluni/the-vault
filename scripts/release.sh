@@ -38,7 +38,7 @@ echo "== The Vault $VERSION (build $BUILD) =="
 ./make_dmg.sh
 DMG="dist/TheVault-$VERSION.dmg"
 APP_SIGNER="$(hdiutil attach -nobrowse -readonly "$DMG" | tail -1 | cut -f3-)"
-codesign -dr - "$APP_SIGNER/The Vault.app" 2>&1 | grep -q "The Vault Release Signing\|Developer ID" \
+codesign -dvv "$APP_SIGNER/The Vault.app" 2>&1 | grep -qE "^Authority=(The Vault Release Signing|Developer ID Application)" \
   || { hdiutil detach "$APP_SIGNER" -quiet; echo "error: the app in the DMG isn't release-signed." >&2; exit 1; }
 hdiutil detach "$APP_SIGNER" -quiet
 
