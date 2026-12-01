@@ -44,6 +44,7 @@ python3 gen_pbxproj.py
 
 echo "Building whisper.cpp (first time only)..."
 ./scripts/build_whisper.sh
+./scripts/fetch_sparkle.sh
 
 echo "Quitting any running instance..."
 osascript -e 'quit app "The Vault"' 2>/dev/null || true
@@ -53,6 +54,9 @@ sleep 1
 echo "Building (Release)..."
 xcodebuild -project TheVault.xcodeproj -target "The Vault" -configuration Release \
   SYMROOT="$BUILD_DIR" build
+
+echo "Signing..."
+./scripts/sign_app.sh "$BUILD_DIR/Release/$APP_NAME"
 
 echo "Installing to $INSTALL_DIR..."
 mkdir -p "$INSTALL_DIR"

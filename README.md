@@ -131,7 +131,27 @@ DEVELOPER_DIR=/path/to/Xcode.app/Contents/Developer ./build_and_install.sh
 
 Or open `TheVault.xcodeproj` in Xcode and press ⌘R.
 
-The app is ad-hoc signed ("Sign to Run Locally"), which is fine when you build it yourself. There is no notarized release build — a downloaded, ad-hoc-signed `.app` would be blocked by Gatekeeper.
+A build from source is ad-hoc signed ("Sign to Run Locally"), which is fine when you build it yourself; it runs but can't update itself. Published releases are signed with the project's own release certificate (not an Apple Developer ID, so they aren't notarized and need **Open Anyway** once).
+
+### Updates and releases
+
+The app updates itself with [Sparkle](https://sparkle-project.org) (`Utilities/AppUpdater.swift`, The Vault ▸ Check for Updates…). Once a day it reads `site/appcast.xml` from the project website. Each update is checked twice before it's installed: the download must carry an EdDSA signature matching `SUPublicEDKey` in `TheVault/Info.plist`, and the app inside must be signed with the same certificate as the installed copy. Because every release uses the same certificate, macOS also keeps Keychain access ("Always Allow") across updates.
+
+On the release Mac, once:
+
+```bash
+./scripts/setup_signing.sh   # creates the signing certificate and update key
+```
+
+They live in `~/Library/Application Support/TheVault-Release/`, outside the repo. **Back that folder up**: without it, installed copies can't accept further updates.
+
+To publish a version: bump `VERSION` and `BUILD_NUMBER` in `gen_pbxproj.py`, write plain-text release notes, then
+
+```bash
+./scripts/release.sh notes.txt
+```
+
+It builds and signs the DMG, creates the GitHub release, adds the version to the update feed and publishes the site. `./make_dmg.sh` alone builds the signed DMG without publishing.
 
 The app runs in the **macOS App Sandbox** (`TheVault/TheVault.entitlements`). It can read only folders you picked (Add Source, a drop, or Locate…); a security-scoped bookmark per source lets later launches read them again (`Utilities/SourceAccess.swift`). Exports go only to folders you choose. Scripts and shot lists are read in-process (no helper tools). On the first sandboxed launch the existing library, settings and thumbnails are copied into `~/Library/Containers/com.atharvgopaluni.thevault/` (the originals stay put as a backup), and any folder whose saved access no longer opens (or that can't be found) asks once to be located again.
 

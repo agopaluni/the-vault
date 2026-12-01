@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Update feed for The Vault (Sparkle). scripts/release.sh adds each release;
+     every download is EdDSA-signed and the app refuses one that isn't. -->
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>The Vault</title>
+    <link>https://agopaluni.github.io/the-vault/appcast.xml</link>
+    <description>Updates for The Vault.</description>
+    <language>en</language>
+    <!-- releases, newest first -->
+  </channel>
+</rss>

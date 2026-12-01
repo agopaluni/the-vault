@@ -9,6 +9,9 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 APP = "TheVault"          # source folder (unchanged)
 TARGET = "The Vault"      # target / product name → builds "The Vault.app"
 BUNDLE_ID = "com.atharvgopaluni.thevault"
+# Shown to people (1.1) and compared by the updater (must go up every release).
+VERSION = "1.1"
+BUILD_NUMBER = 2
 
 def oid():
     return uuid.uuid4().hex[:24].upper()
@@ -70,6 +73,23 @@ def file_type(name):
 
 # product reference
 product_ref = oid()
+
+# Sparkle.framework (scripts/fetch_sparkle.sh): linked, and copied into
+# Contents/Frameworks. scripts/sign_app.sh signs it for release.
+sparkle_ref = oid()
+sparkle_link = oid()
+sparkle_embed = oid()
+filerefs.append(
+    f'\t\t{sparkle_ref} /* Sparkle.framework */ = {{isa = PBXFileReference; '
+    f'lastKnownFileType = wrapper.framework; path = ThirdParty/Sparkle/Sparkle.framework; '
+    f'sourceTree = SOURCE_ROOT; }};')
+buildfiles.append(
+    f'\t\t{sparkle_link} /* Sparkle.framework in Frameworks */ = {{isa = PBXBuildFile; '
+    f'fileRef = {sparkle_ref} /* Sparkle.framework */; }};')
+buildfiles.append(
+    f'\t\t{sparkle_embed} /* Sparkle.framework in Embed Frameworks */ = {{isa = PBXBuildFile; '
+    f'fileRef = {sparkle_ref} /* Sparkle.framework */; '
+    f'settings = {{ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }}; }};')
 
 def walk_emit(node):
     for (name, rel, fref, bfile, kind) in node["files"]:
@@ -135,6 +155,7 @@ groups_out.append(
     f'\t\t\tchildren = (\n'
     f'\t\t\t\t{app_group_id} /* {APP} */,\n'
     f'\t\t\t\t{products_group_id} /* Products */,\n'
+    f'\t\t\t\t{sparkle_ref} /* Sparkle.framework */,\n'
     f'\t\t\t);\n'
     f'\t\t\tsourceTree = "<group>";\n'
     f'\t\t}};')
@@ -168,7 +189,15 @@ resources_phase = (
 frameworks_phase = (
     f'\t\t{frameworks_phase_id} /* Frameworks */ = {{\n'
     f'\t\t\tisa = PBXFrameworksBuildPhase;\n\t\t\tbuildActionMask = 2147483647;\n'
-    f'\t\t\tfiles = (\n\t\t\t);\n'
+    f'\t\t\tfiles = (\n\t\t\t\t{sparkle_link} /* Sparkle.framework in Frameworks */,\n\t\t\t);\n'
+    f'\t\t\trunOnlyForDeploymentPostprocessing = 0;\n\t\t}};')
+embed_phase_id = oid()
+embed_phase = (
+    f'\t\t{embed_phase_id} /* Embed Frameworks */ = {{\n'
+    f'\t\t\tisa = PBXCopyFilesBuildPhase;\n\t\t\tbuildActionMask = 2147483647;\n'
+    f'\t\t\tdstPath = "";\n\t\t\tdstSubfolderSpec = 10;\n'
+    f'\t\t\tfiles = (\n\t\t\t\t{sparkle_embed} /* Sparkle.framework in Embed Frameworks */,\n\t\t\t);\n'
+    f'\t\t\tname = "Embed Frameworks";\n'
     f'\t\t\trunOnlyForDeploymentPostprocessing = 0;\n\t\t}};')
 
 # ---- target ---------------------------------------------------------------
@@ -183,15 +212,16 @@ common_build = f'''\t\t\t\tASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 \t\t\t\tCODE_SIGN_ENTITLEMENTS = "{APP}/{entitlements_rel}";
 \t\t\t\tCODE_SIGN_IDENTITY = "-";
 \t\t\t\tCODE_SIGN_STYLE = Automatic;
-\t\t\t\tCURRENT_PROJECT_VERSION = 1;
+\t\t\t\tCURRENT_PROJECT_VERSION = {BUILD_NUMBER};
 \t\t\t\tENABLE_HARDENED_RUNTIME = YES;
 \t\t\t\tGENERATE_INFOPLIST_FILE = YES;
+\t\t\t\tINFOPLIST_FILE = "{APP}/Info.plist";
 \t\t\t\tINFOPLIST_KEY_CFBundleDisplayName = "The Vault";
 \t\t\t\tINFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.photography";
 \t\t\t\tINFOPLIST_KEY_NSHumanReadableCopyright = "";
 \t\t\t\tINFOPLIST_KEY_NSPrincipalClass = NSApplication;
 \t\t\t\tINFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "The Vault listens to the start and end of clips on-device to read slate callouts like \\"Scene 1B, take 1\\". Audio never leaves your Mac.";
-\t\t\t\tMARKETING_VERSION = 1.0;
+\t\t\t\tMARKETING_VERSION = {VERSION};
 \t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = {BUNDLE_ID};
 \t\t\t\tPRODUCT_NAME = "{TARGET}";
 \t\t\t\tSWIFT_EMIT_LOC_STRINGS = YES;
@@ -203,6 +233,7 @@ common_build = f'''\t\t\t\tASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 \t\t\t\t);
 \t\t\t\tSWIFT_INCLUDE_PATHS = "$(SRCROOT)/ThirdParty/whisper/include";
 \t\t\t\tLIBRARY_SEARCH_PATHS = "$(SRCROOT)/ThirdParty/whisper/lib";
+\t\t\t\tFRAMEWORK_SEARCH_PATHS = "$(SRCROOT)/ThirdParty/Sparkle";
 \t\t\t\tOTHER_LDFLAGS = (
 \t\t\t\t\t"-lwhisper",
 \t\t\t\t\t"-lggml",
@@ -279,6 +310,7 @@ target_obj = (
     f'\t\t\t\t{sources_phase_id} /* Sources */,\n'
     f'\t\t\t\t{frameworks_phase_id} /* Frameworks */,\n'
     f'\t\t\t\t{resources_phase_id} /* Resources */,\n'
+    f'\t\t\t\t{embed_phase_id} /* Embed Frameworks */,\n'
     f'\t\t\t);\n'
     f'\t\t\tbuildRules = (\n\t\t\t);\n'
     f'\t\t\tdependencies = (\n\t\t\t);\n'
@@ -323,6 +355,10 @@ out.append("\tobjects = {")
 out.append("\n/* Begin PBXBuildFile section */")
 out.extend(buildfiles)
 out.append("/* End PBXBuildFile section */")
+
+out.append("\n/* Begin PBXCopyFilesBuildPhase section */")
+out.append(embed_phase)
+out.append("/* End PBXCopyFilesBuildPhase section */")
 
 out.append("\n/* Begin PBXFileReference section */")
 out.extend(filerefs)
