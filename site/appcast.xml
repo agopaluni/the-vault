@@ -8,5 +8,18 @@
     <description>Updates for The Vault.</description>
     <language>en</language>
     <!-- releases, newest first -->
+    <item>
+      <title>The Vault 1.1</title>
+      <sparkle:version>2</sparkle:version>
+      <sparkle:shortVersionString>1.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <pubDate>Tue, 01 Dec 2026 00:49:44 GMT</pubDate>
+      <description sparkle:format="plain-text"><![CDATA[What's new in 1.1
+
+• Updates: The Vault now checks for new versions once a day and installs them for you. You can also use The Vault ▸ Check for Updates… at any time.
+• Needs Your Eye: click a flagged clip to check it in the side panel. It plays from just before the slate; pick the slate's reading, what was heard, or type your own, and it moves on to the next one.
+• The app no longer freezes while macOS asks for your Mac password to use a saved AI key.]]></description>
+      <enclosure url="https://github.com/agopaluni/the-vault/releases/download/v1.1/TheVault.dmg" sparkle:edSignature="oUD2iMtuIzinZlrMQmreCNRIY/DAT2IewNOTrEBRn6uHyG4YDQSrcGGmWmQQT4TXtajWQZG0K4CN69TkqPhdCg==" length="11185068" type="application/octet-stream"/>
+    </item>
   </channel>
 </rss>
