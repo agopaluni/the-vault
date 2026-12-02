@@ -647,7 +647,7 @@
 				CODE_SIGN_ENTITLEMENTS = "TheVault/TheVault.entitlements";
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "TheVault/Info.plist";
@@ -656,7 +656,7 @@
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "The Vault listens to the start and end of clips on-device to read slate callouts like \"Scene 1B, take 1\". Audio never leaves your Mac.";
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.atharvgopaluni.thevault;
 				PRODUCT_NAME = "The Vault";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -695,7 +695,7 @@
 				CODE_SIGN_ENTITLEMENTS = "TheVault/TheVault.entitlements";
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "TheVault/Info.plist";
@@ -704,7 +704,7 @@
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "The Vault listens to the start and end of clips on-device to read slate callouts like \"Scene 1B, take 1\". Audio never leaves your Mac.";
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.atharvgopaluni.thevault;
 				PRODUCT_NAME = "The Vault";
 				SWIFT_EMIT_LOC_STRINGS = YES;
