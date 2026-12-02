@@ -9,6 +9,20 @@
     <language>en</language>
     <!-- releases, newest first -->
     <item>
+      <title>The Vault 1.2.2</title>
+      <sparkle:version>5</sparkle:version>
+      <sparkle:shortVersionString>1.2.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <pubDate>Wed, 02 Dec 2026 16:19:20 GMT</pubDate>
+      <description sparkle:format="plain-text"><![CDATA[What's new in 1.2.2
+
+• Hand Off: a timeline for each scene. Scene 1 holds 1, 1A, 1B, 1B2… with every included take in order and a marker where each setup starts, in a Scene Timelines bin (Final Cut: projects).
+• Premiere Pro: clips and timelines now come in with their sound.
+• Sony clips now carry their real timecode even without the camera's XML sidecar, so DaVinci Resolve finds the media.
+• Final Cut Pro: timelines import without warnings.]]></description>
+      <enclosure url="https://github.com/agopaluni/the-vault/releases/download/v1.2.2/TheVault.dmg" sparkle:edSignature="KM7u3a2OH5rto2/g8UJibFbSUHwTbn/QkyyCN6GG261XS7hvGDlZ4QTqviio2My5YCdoV4ZQfoKiuCUXgcAxAA==" length="11643458" type="application/octet-stream"/>
+    </item>
+    <item>
       <title>The Vault 1.2.1</title>
       <sparkle:version>4</sparkle:version>
       <sparkle:shortVersionString>1.2.1</sparkle:shortVersionString>
