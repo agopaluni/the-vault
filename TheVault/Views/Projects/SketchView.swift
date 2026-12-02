@@ -61,7 +61,10 @@ struct SketchView: View {
             StructureSheet(projectID: projectID).environmentObject(store)
         }
         .sheet(isPresented: $showBuild) {
-            BuildFromScenesSheet(hasSketch: !sketch.isEmpty) { fill, inserts, replace in
+            BuildFromScenesSheet(hasSketch: !sketch.isEmpty,
+                                 anyCircled: store.scenes(in: projectID).contains { scene in
+                                     store.takes(ofScene: scene, in: projectID).contains { $0.isCircled == true } },
+                                 unpicked: store.scenesWithoutCircledTake(in: projectID)) { fill, inserts, replace in
                 edit { store.buildSketchFromScenes(projectID, fill: fill, includeInserts: inserts, replace: replace) }
             }
         }
@@ -1072,10 +1075,30 @@ private struct BlockNoteSheet: View {
 
 private struct BuildFromScenesSheet: View {
     let hasSketch: Bool
+    let anyCircled: Bool
+    /// Scenes with takes but none circled.
+    let unpicked: [String]
     let onBuild: (LibraryStore.SceneFill, Bool, Bool) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var fill: LibraryStore.SceneFill = .best
+    /// The last choice; until there is one, circled-only once anything is circled.
+    @AppStorage("sketch.sceneFill") private var fillRaw = ""
     @State private var inserts = true
+
+    private var fill: LibraryStore.SceneFill {
+        LibraryStore.SceneFill(rawValue: fillRaw) ?? (anyCircled ? .circledOnly : .best)
+    }
+    private var fillBinding: Binding<LibraryStore.SceneFill> {
+        Binding(get: { fill }, set: { fillRaw = $0.rawValue })
+    }
+
+    /// What "Circled takes only" leaves out, or nil when nothing is.
+    private var leftOutNote: String? {
+        guard fill == .circledOnly, !unpicked.isEmpty else { return nil }
+        if !anyCircled { return "No takes are circled yet. Pick them in Selects (⌘3) first, or choose another option." }
+        let shown = unpicked.prefix(8).joined(separator: ", ")
+        let more = unpicked.count > 8 ? " and \(unpicked.count - 8) more" : ""
+        return "Left out, nothing circled yet: \(shown)\(more). Add them later with Add Missing Scenes."
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -1083,10 +1106,14 @@ private struct BuildFromScenesSheet: View {
             Text("Makes one section per scene, in scene order. Then drag blocks wherever the cut needs them — "
                  + "across sections too.")
                 .font(.caption).foregroundStyle(.secondary)
-            Picker("Fill each scene with", selection: $fill) {
+            Picker("Fill each scene with", selection: fillBinding) {
                 ForEach(LibraryStore.SceneFill.allCases) { Text($0.rawValue).tag($0) }
             }
             .pickerStyle(.radioGroup)
+            if let note = leftOutNote {
+                Text(note).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Toggle("Include the scene's inserts", isOn: $inserts).disabled(fill == .empty)
             HStack {
                 Spacer()

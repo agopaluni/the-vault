@@ -217,20 +217,24 @@ extension LibraryStore {
 
     // MARK: Applying
 
-    /// The clip a setup stands for in the Sketch: its circled take, else the latest.
-    func takeForSetup(_ clips: [MediaItem]) -> MediaItem? {
-        clips.last { $0.isCircled == true } ?? clips.last
+    /// The clip a setup stands for in the Sketch: its circled take, else the
+    /// latest. With `circledOnly`, a slated setup with no circled take gets
+    /// nothing (inserts and unslated clips aren't circled, so they keep theirs).
+    func takeForSetup(_ clips: [MediaItem], circledOnly: Bool = false) -> MediaItem? {
+        if let circled = clips.last(where: { $0.isCircled == true }) { return circled }
+        if circledOnly, clips.contains(where: { $0.effectiveSlateStatus == .detected && !$0.isInsert }) { return nil }
+        return clips.last
     }
 
     /// Writes the plan into the Sketch (undoable). `replace` starts the Sketch
     /// over; otherwise the new sections go on top of what's there.
-    func applyStructure(_ projectID: UUID, replace: Bool) {
+    func applyStructure(_ projectID: UUID, replace: Bool, circledOnly: Bool = false) {
         guard let plan = project(projectID)?.structurePlan else { return }
-        let takes = setupClips(projectID).compactMapValues { takeForSetup($0)?.id }
+        let takes = setupClips(projectID).compactMapValues { takeForSetup($0, circledOnly: circledOnly)?.id }
         func block(_ shot: StructurePlan.Shot) -> SketchBlock? {
             takes[shot.setup].map { SketchBlock(kind: .clip($0), note: shot.cue) }
         }
-        let sections: [SketchSection] = plan.sections.map { s in
+        var sections: [SketchSection] = plan.sections.map { s in
             SketchSection(title: s.title, blocks: s.blocks.compactMap { b in
                 switch b {
                 case .shot(let shot): return block(shot)
@@ -241,6 +245,8 @@ extension LibraryStore {
                 }
             })
         }
+        // Circled only: a section none of whose shots has a pick yet is left out.
+        if circledOnly { sections.removeAll { !$0.blocks.contains { $0.cardText == nil } } }
         mutateSketch(projectID) { sketch in
             sketch.sections = replace ? sections : sections + sketch.sections
         }

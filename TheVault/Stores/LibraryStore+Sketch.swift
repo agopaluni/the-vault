@@ -137,16 +137,25 @@ extension LibraryStore {
     }
 
     /// The take(s) to use when building a scene: circled takes if any were
-    /// picked, otherwise the latest take (usually the keeper).
+    /// picked, otherwise the latest take that isn't NG (usually the keeper).
     func bestTakes(ofScene scene: String, in projectID: UUID) -> [MediaItem] {
         let all = takes(ofScene: scene, in: projectID)
         let circled = all.filter { $0.isCircled == true }
         if !circled.isEmpty { return circled }
-        return all.last.map { [$0] } ?? []
+        return (all.last { !$0.isNG } ?? all.last).map { [$0] } ?? []
+    }
+
+    /// Scenes with takes but none circled yet (left out by "Circled takes only").
+    func scenesWithoutCircledTake(in projectID: UUID) -> [String] {
+        scenes(in: projectID).filter { scene in
+            let all = takes(ofScene: scene, in: projectID)
+            return !all.isEmpty && !all.contains { $0.isCircled == true }
+        }
     }
 
     enum SceneFill: String, CaseIterable, Identifiable {
-        case best = "Circled takes (or the latest take)"
+        case circledOnly = "Circled takes only"
+        case best = "Circled takes, or the latest take where none is circled"
         case allTakes = "Every take"
         case empty = "Nothing — empty sections"
         var id: String { rawValue }
@@ -162,6 +171,9 @@ extension LibraryStore {
             for scene in scenes where !existing.contains("Scene \(scene)") {
                 var clips: [MediaItem]
                 switch fill {
+                case .circledOnly:
+                    clips = takes(ofScene: scene, in: projectID).filter { $0.isCircled == true }
+                    if clips.isEmpty { continue }   // nothing picked here yet: leave the scene out
                 case .best: clips = bestTakes(ofScene: scene, in: projectID)
                 case .allTakes: clips = takes(ofScene: scene, in: projectID)
                 case .empty: clips = []

@@ -71,7 +71,7 @@ One scene at a time: the scenes down the left (★ T3 once one has a circled tak
 Every project has a **Sketch** step for blocking out the cut before you build it in your editor — not a player, a board of building blocks.
 
 - **Pick the keepers.** Circle the best takes (★) in Selects, Scenes & Takes, the bin, or by right-click.
-- **Split into Scenes** makes one section per scene filled with its circled takes (or the latest take), plus its inserts — or start with an empty section.
+- **Split into Scenes** makes one section per scene filled with its circled takes, plus its inserts. **Circled takes only** leaves out scenes with nothing circled yet (Add Missing Scenes picks them up later); the other choices use the latest take there, every take, or empty sections.
 - **Arrange freely.** Drag blocks into any order and across sections: 1E before 1B, or interlace two scenes by reusing a take as often as you like (Duplicate). Every scene has its own colour, so interlacing reads at a glance.
 - **Swap Take** on any block tries another take of the same scene in place; **cards** stand in for titles, VO, or shots you still need; double-click a block for a note ("from 'I can't keep doing this'").
 - **Groups.** Bind shots that cut as one unit — a conversation's interlaced OTS coverage, an establishing B-roll run — into a named group (⌘G; quick names like Convo, Establishing, B-roll, Montage). A group moves as one block, collapses to a single block showing its shots' scene colours, takes shots dragged in or out, and breaks back up with Ungroup (⇧⌘G).
@@ -87,7 +87,7 @@ In the Sketch, **Structure from Script…** suggests how to structure the film f
 - **The footage wins.** The Vault listens to one take of each setup with on-device speech and checks its framing (face size and count), then matches what was said to the script's dialogue to find the lines each setup covers. That places a setup even when its slate is off or missing, and when the shoot drifted from the shot list — a shot-list entry that contradicts what a setup was heard saying is set aside (or swapped for the entry whose cue matches).
 - **The suggestion (free, on this Mac):** scenes in script order; the widest setup opens; singles and OTS coverage alternate on speaker changes inside a **Convo** group; inserts and POVs go where the script's action or the shot list describes them, else beside their neighbouring setup letters; scenes with no footage get a card. Mis-slated setups are flagged.
 - **Refine Structure with AI (optional):** one request with the script text, what each setup covers, its framing, shot-list hints and the draft (optionally one small frame per setup — no audio or video). The button shows the estimated cost when the model's price is known; the model adds line cues and handles intercuts and match cuts.
-- **Apply to Sketch** writes it in (undoable): each setup uses its circled take, or the latest; cues land as block notes.
+- **Apply to Sketch** writes it in (undoable): each setup uses its circled take, or the latest (tick **Circled takes only** to leave those out); cues land as block notes.
 
 ### Hand Off (to Premiere Pro, DaVinci Resolve, Final Cut Pro)
 The last step saves one file your editor imports — no footage copied:
