@@ -6,10 +6,12 @@
 //  exported bin or timeline has to carry each clip's real start TC.
 //
 //   • Sony XAVC (MP4): AVFoundation can't see Sony's timecode track, but the
-//     camera writes a sidecar beside each clip (C2471M01.XML) whose
+//     camera writes the same XML into the file (a top-level `meta` box at the
+//     end) and as a sidecar beside each clip (C2471M01.XML). Its
 //     <LtcChange frameCount="0" value="08081603"/> is the start TC with its
-//     pairs reversed (FFSSMMHH → 03:16:08:08). It sits next to the clip or in
-//     the card's M4ROOT/CLIP folder.
+//     pairs reversed (FFSSMMHH → 03:16:08:08). The sidecar sits next to the
+//     clip or in the card's M4ROOT/CLIP folder; clips copied off the card on
+//     their own still carry the embedded copy.
 //   • QuickTime (MOV): a standard timecode ('tmcd') track.
 //   • Otherwise unknown — the export says so rather than inventing one.
 //
@@ -65,8 +67,8 @@ enum Timecode {
     /// Start timecode for a clip, or nil when none can be found.
     static func read(_ url: URL, fps: Double?) -> SourceTimecode? {
         let nominal = nominalFPS(fps ?? 24)
-        if let sidecar = sonySidecar(for: url),
-           let xml = try? String(contentsOf: sidecar, encoding: .utf8),
+        let sidecarXML = sonySidecar(for: url).flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+        if let xml = sidecarXML ?? sonyEmbeddedXML(url),
            let value = sonyStartValue(inSidecar: xml),
            let t = parseSonyValue(value) {
             let frames = ((t.h * 60 + t.m) * 60 + t.s) * nominal + t.f
@@ -92,6 +94,35 @@ enum Timecode {
             let parent = dir.deletingLastPathComponent()
             if parent.path == dir.path { break }
             dir = parent
+        }
+        return nil
+    }
+
+    /// The NonRealTimeMeta XML a Sony camera embeds in an MP4: the payload of
+    /// a top-level `meta` (or `uuid`) box that mentions LtcChange.
+    static func sonyEmbeddedXML(_ url: URL) -> String? {
+        guard ["mp4", "m4v"].contains(url.pathExtension.lowercased()),
+              let h = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? h.close() }
+        guard let size = try? h.seekToEnd() else { return nil }
+        var pos: UInt64 = 0
+        for _ in 0..<64 where pos + 8 <= size {
+            try? h.seek(toOffset: pos)
+            guard let head = try? h.read(upToCount: 16), head.count >= 8 else { return nil }
+            var boxSize = UInt64(head[0..<4].reduce(UInt32(0)) { $0 << 8 | UInt32($1) })
+            let type = String(decoding: head[4..<8], as: UTF8.self)
+            if boxSize == 1, head.count >= 16 {
+                boxSize = head[8..<16].reduce(UInt64(0)) { $0 << 8 | UInt64($1) }
+            } else if boxSize == 0 {
+                boxSize = size - pos
+            }
+            guard boxSize >= 8 else { return nil }
+            if type == "meta" || type == "uuid", boxSize <= 4_000_000,
+               let data = try? h.read(upToCount: Int(boxSize)) {
+                let text = String(decoding: data, as: UTF8.self)
+                if text.contains("LtcChange") { return text }
+            }
+            pos += boxSize
         }
         return nil
     }

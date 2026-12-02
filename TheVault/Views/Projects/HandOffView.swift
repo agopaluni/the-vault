@@ -22,6 +22,7 @@ struct HandOffView: View {
     @AppStorage("handOff.app") private var appRaw = ""
     @AppStorage("handOff.scope") private var scopeRaw = HandOffScope.keepers.rawValue
     @AppStorage("handOff.includeSketch") private var includeSketch = true
+    @AppStorage("handOff.sceneTimelines") private var sceneTimelines = true
 
     /// Premiere and Resolve open the same file, but people choose by app.
     private enum EditorApp: String, CaseIterable, Identifiable {
@@ -37,9 +38,9 @@ struct HandOffView: View {
         var format: EditorFormat { self == .finalCut ? .finalCut : .premiere }
         var howToOpen: String {
             switch self {
-            case .premiere: return "Open it with File ▸ Import."
-            case .resolve: return "Open it with File ▸ Import ▸ Timeline."
-            case .finalCut: return "Open it with File ▸ Import ▸ XML. Scenes become keyword collections."
+            case .premiere: return "Open it with File ▸ Import. It arrives as one bin holding the scene bins and timelines."
+            case .resolve: return "Open it with File ▸ Import ▸ Timeline and pick a timeline under Import Timeline. Resolve takes one per import, so import again for each scene."
+            case .finalCut: return "Open it with File ▸ Import ▸ XML. Scenes become keyword collections; timelines become projects."
             }
         }
     }
@@ -134,7 +135,14 @@ struct HandOffView: View {
                     }
                 }
             }
-            field("") {
+            if isFilm {
+                field("Timelines") {
+                    Toggle("A timeline for each scene", isOn: $sceneTimelines)
+                        .toggleStyle(.checkbox)
+                        .help("Adds a sequence per scene: Scene 1 holds 1A, 1B, 1B2… with their takes in order, in a Scene Timelines bin")
+                }
+            }
+            field(isFilm ? "" : "Timelines") {
                 Toggle("Add the Sketch as a sequence", isOn: $includeSketch)
                     .toggleStyle(.checkbox)
                     .disabled(sketch.isEmpty)
@@ -259,7 +267,8 @@ struct HandOffView: View {
         panel.message = "Save a file for \(app.title). Your footage stays where it is."
         guard panel.runModal() == .OK, let url = panel.url else { return }
         store.exportForEditor(projectID, format: editor, scope: scope,
-                              includeSketch: includeSketch && !sketch.isEmpty, to: url)
+                              includeSketch: includeSketch && !sketch.isEmpty,
+                              sceneTimelines: isFilm && sceneTimelines, to: url)
     }
 
     private func saveShotList() {

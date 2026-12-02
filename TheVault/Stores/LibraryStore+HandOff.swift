@@ -8,6 +8,7 @@
 //
 
 import Foundation
+import AVFoundation
 
 enum EditorFormat: String, CaseIterable, Identifiable {
     case premiere, finalCut
@@ -68,9 +69,10 @@ extension LibraryStore {
     }
 
     /// Writes one NLE file. `includeSketch` adds the Sketch as a sequence /
-    /// project (its clips are always included in the bins too).
+    /// project (its clips are always included in the bins too);
+    /// `sceneTimelines` adds one per scene with its takes in order.
     func exportForEditor(_ projectID: UUID, format: EditorFormat, scope: HandOffScope,
-                         includeSketch: Bool, to fileURL: URL) {
+                         includeSketch: Bool, sceneTimelines: Bool, to fileURL: URL) {
         guard !isExporting, let project = project(projectID) else { return }
         var list = handOffItems(projectID, scope: scope)
         let sketch = sketch(for: projectID)
@@ -90,6 +92,7 @@ extension LibraryStore {
             return
         }
         let missing = list.count - reachable.count
+        let scoped = Set(handOffItems(projectID, scope: scope).map(\.id))
 
         // Plain values for the background task.
         struct Snapshot { let id: UUID; let url: URL; let fps: Double?; let seconds: Double
@@ -116,15 +119,18 @@ extension LibraryStore {
             var clips: [ExportClip] = []
             var idFor: [UUID: String] = [:]
             var withTC = 0
+            var chosenKeys = Set<String>()
             for (i, s) in snaps.enumerated() {
                 let rate = ExportRate.from(s.fps)
                 let tc = Timecode.read(s.url, fps: rate.fps)
+                let channels = await Self.audioChannels(s.url)
                 if tc != nil { withTC += 1 }
                 let key = "c\(i + 1)"
                 idFor[s.id] = key
+                if scoped.contains(s.id) { chosenKeys.insert(key) }
                 clips.append(ExportClip(id: key, name: s.name, url: s.url,
                                         durationFrames: max(1, Int((s.seconds * rate.fps).rounded(.down))),
-                                        rate: rate, width: s.width, height: s.height, hasAudio: true,
+                                        rate: rate, width: s.width, height: s.height, audioChannels: channels,
                                         timecode: tc, scene: s.scene, take: s.take, circled: s.circled,
                                         shotSize: s.size, location: s.location, note: s.note, bin: s.bin))
                 let done = i + 1
@@ -133,23 +139,31 @@ extension LibraryStore {
                     self?.exportProgress = Double(done) / Double(snaps.count)
                 }
             }
-            var timeline: [ExportTimelineEntry]?
+            var timelines: [ExportTimeline] = []
             if includeSketch {
                 let seqRate = NLEExport.mostCommonRate(clips)
-                timeline = sketchEntries.compactMap { e in
+                let entries: [ExportTimelineEntry] = sketchEntries.compactMap { e in
                     if let id = e.itemID { return idFor[id].map { .clip(id: $0, section: e.section) } }
                     let frames = Int((SketchBlock.cardSeconds * seqRate.fps).rounded())
                     return .card(text: e.card ?? "Card", frames: frames, section: e.section)
                 }
+                if !entries.isEmpty { timelines.append(ExportTimeline(name: "\(name) — Sketch", entries: entries, bin: nil)) }
             }
+            // Scene timelines hold only the clips the scope chose, not extra Sketch clips.
+            let scenes = sceneTimelines ? NLEExport.sceneTimelines(clips.filter { chosenKeys.contains($0.id) }) : []
+            timelines += scenes
             let text = format == .premiere
-                ? NLEExport.premiereXML(project: name, clips: clips, timeline: timeline, timelineName: "\(name) — Sketch")
-                : NLEExport.fcpxml(project: name, clips: clips, timeline: timeline, timelineName: "\(name) — Sketch")
+                ? NLEExport.premiereXML(project: name, clips: clips, timelines: timelines)
+                : NLEExport.fcpxml(project: name, clips: clips, timelines: timelines)
             var summary: String
             do {
                 try text.write(to: fileURL, atomically: true, encoding: .utf8)
                 summary = "Saved \(fileURL.lastPathComponent): \(clips.count) clip\(clips.count == 1 ? "" : "s")"
-                if includeSketch, !(timeline ?? []).isEmpty { summary += " and the Sketch as a sequence" }
+                let sketchAdded = timelines.contains { $0.bin == nil }
+                var timelineParts: [String] = []
+                if !scenes.isEmpty { timelineParts.append("\(scenes.count) scene timeline\(scenes.count == 1 ? "" : "s")") }
+                if sketchAdded { timelineParts.append("the Sketch") }
+                if !timelineParts.isEmpty { summary += ", " + timelineParts.joined(separator: " and ") }
                 summary += "."
                 if withTC < clips.count {
                     summary += " \(clips.count - withTC) had no source timecode (they start at 00:00:00:00)."
@@ -164,6 +178,24 @@ extension LibraryStore {
                 self?.exportResult = summary
             }
         }
+    }
+}
+
+extension LibraryStore {
+    /// Audio channels across a file's sound tracks (0 = silent or unreadable).
+    nonisolated static func audioChannels(_ url: URL) async -> Int {
+        let asset = AVURLAsset(url: url)
+        guard let tracks = try? await asset.loadTracks(withMediaType: .audio) else { return 0 }
+        var total = 0
+        for t in tracks {
+            guard let descs = try? await t.load(.formatDescriptions) else { continue }
+            for d in descs {
+                if let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(d)?.pointee {
+                    total += Int(asbd.mChannelsPerFrame)
+                }
+            }
+        }
+        return min(total, 2) > 0 ? min(total, 2) : (tracks.isEmpty ? 0 : 2)
     }
 }
 

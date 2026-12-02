@@ -92,9 +92,10 @@ In the Sketch, **Structure from Script…** suggests how to structure the film f
 ### Hand Off (to Premiere Pro, DaVinci Resolve, Final Cut Pro)
 The last step saves one file your editor imports — no footage copied:
 
-- **Premiere Pro / DaVinci Resolve:** Final Cut Pro 7 XML. A bin per scene (plus Room Tone, No Slate, Needs Review), clips named `1B T1`, Scene / Take / Good (circled) in the logging columns, shot size and location as the log note.
-- **Final Cut Pro:** FCPXML 1.10. Keyword collections per scene, circled takes as Favorites, Scene and Take in FCP's own metadata fields. Validated against FCP's DTD.
-- Each clip carries its **real source timecode** — read from Sony's XAVC sidecar (`C2471M01.XML`, beside the clip or in the card's `M4ROOT/CLIP`) or a QuickTime timecode track — so the editor can relink and conform.
+- **Premiere Pro / DaVinci Resolve:** Final Cut Pro 7 XML, laid out the way Premiere writes it. A bin per setup (plus Room Tone, No Slate, Needs Review), clips named `1B T1` with their sound linked, Scene / Take / Good (circled) in the logging columns, circled takes labelled Mango, shot size and location as the log note. Resolve imports one timeline at a time (pick it under Import Timeline).
+- **Final Cut Pro:** FCPXML 1.10. Keyword collections per setup, circled takes as Favorites, Scene and Take in FCP's own metadata fields; timelines become projects. Validated against FCP's DTD.
+- **Scene timelines** (Film projects): one per scene number. *Scene 1* holds 1, 1A, 1B, 1B2… with every included take in order and a marker where each setup starts, in a **Scene Timelines** bin.
+- Each clip carries its **real source timecode**, read from Sony's XAVC XML (inside the MP4, or the `C2471M01.XML` sidecar beside the clip or in the card's `M4ROOT/CLIP`) or a QuickTime timecode track, so Premiere and Resolve find the media. Final Cut doesn't read Sony's MP4 timecode, so its file starts those clips at 0, as Final Cut does.
 - Include everything except NG, or circled takes only; optionally add the Sketch as a sequence with section markers.
 - Other ways: **Copy renamed files…** (`1B_T1_MCU.mov`, `2D_INS_Laptop-screen.mov`, `RoomTone_Kitchen.mov`, … with a `SlateLog.csv`; never overwrites), the Sketch in order, or its shot list. Originals are never renamed or moved.
 
