@@ -10,8 +10,8 @@ APP = "TheVault"          # source folder (unchanged)
 TARGET = "The Vault"      # target / product name → builds "The Vault.app"
 BUNDLE_ID = "com.atharvgopaluni.thevault"
 # Shown to people (1.1) and compared by the updater (must go up every release).
-VERSION = "1.2"
-BUILD_NUMBER = 3
+VERSION = "1.2.1"
+BUILD_NUMBER = 4
 
 def oid():
     return uuid.uuid4().hex[:24].upper()

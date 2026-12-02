@@ -19,6 +19,7 @@ struct StructureSheet: View {
 
     @AppStorage("structure.frames") private var sendFrames = true
     @State private var replace = true
+    @AppStorage("structure.circledOnly") private var circledOnly = false
     @State private var importError: String?
     @State private var aiSend: AISend?
 
@@ -58,7 +59,7 @@ struct StructureSheet: View {
             Text("Structure from Script").font(.title3.weight(.semibold)).foregroundStyle(Theme.textPrimary)
             Text("The Vault listens to one take of each setup, finds the script lines it covers, and suggests "
                  + "an order — scenes in script order, wide shots first, singles interlaced in conversations. "
-                 + "It arranges setups (1A, 4B…), not takes: each one uses its circled take, or the latest.")
+                 + "It arranges setups (1A, 4B…), not takes: each one uses its circled take, or the latest (unless Circled takes only is on).")
                 .font(.callout).foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -285,10 +286,13 @@ struct StructureSheet: View {
                 .labelsHidden().fixedSize()
                 .help("Either way, Edit ▸ Undo puts the Sketch back")
             }
+            Toggle("Circled takes only", isOn: $circledOnly)
+                .help("Leave out setups with no circled take, instead of using their latest take")
             Spacer()
             Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
             Button("Apply to Sketch") {
-                store.applyStructure(projectID, replace: replace || store.sketch(for: projectID).isEmpty)
+                store.applyStructure(projectID, replace: replace || store.sketch(for: projectID).isEmpty,
+                                     circledOnly: circledOnly)
                 dismiss()
             }
             // The one amber action is "Add…" until there's a script to structure from.
