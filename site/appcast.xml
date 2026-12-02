@@ -9,6 +9,19 @@
     <language>en</language>
     <!-- releases, newest first -->
     <item>
+      <title>The Vault 1.2</title>
+      <sparkle:version>3</sparkle:version>
+      <sparkle:shortVersionString>1.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <pubDate>Wed, 02 Dec 2026 02:02:53 GMT</pubDate>
+      <description sparkle:format="plain-text"><![CDATA[What's new in 1.2
+
+• Selects: a new step in film projects, between Log and Sketch (⌘3). Go scene by scene, watch each take from its clap, and circle the best one. ← → moves between takes, ↑ ↓ between scenes, C circles, X marks NG, and Return circles the take and jumps to the next scene that still needs a pick.
+• Compare two takes side by side, both playing from the clap. Click a speaker to choose which one you hear.
+• Sketch is now ⌘4 and Hand Off ⌘5 in film projects. Other projects keep their four steps.]]></description>
+      <enclosure url="https://github.com/agopaluni/the-vault/releases/download/v1.2/TheVault.dmg" sparkle:edSignature="ZKh0R4I1evVUfBlsAhydej3wzCpe3LwkDmO/C71daSbBjWCko+22WrnY5Yu8z0T91fnht0yTEm8Dg9g7WNhNCQ==" length="11582617" type="application/octet-stream"/>
+    </item>
+    <item>
       <title>The Vault 1.1</title>
       <sparkle:version>2</sparkle:version>
       <sparkle:shortVersionString>1.1</sparkle:shortVersionString>
