@@ -9,6 +9,19 @@
     <language>en</language>
     <!-- releases, newest first -->
     <item>
+      <title>The Vault 1.2.1</title>
+      <sparkle:version>4</sparkle:version>
+      <sparkle:shortVersionString>1.2.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <pubDate>Wed, 02 Dec 2026 02:43:40 GMT</pubDate>
+      <description sparkle:format="plain-text"><![CDATA[What's new in 1.2.1
+
+• Sketch ▸ Split into Scenes has a new choice, Circled takes only: scenes with nothing circled yet are left out instead of getting their latest take. Add them later with Add Missing Scenes. Once you've circled anything, it's the default.
+• Structure from Script has the same option: tick Circled takes only before Apply to Sketch.
+• Where a scene has nothing circled, the Sketch now uses its latest take that isn't NG.]]></description>
+      <enclosure url="https://github.com/agopaluni/the-vault/releases/download/v1.2.1/TheVault.dmg" sparkle:edSignature="JDIKEksRrxGgJHe8OFZA+oxlT6Bhmc3sa2pN0JmVcxl3ji26PiwQlDXkA6d/3hCddm3+GYr739LqvdZIoZACDQ==" length="11573843" type="application/octet-stream"/>
+    </item>
+    <item>
       <title>The Vault 1.2</title>
       <sparkle:version>3</sparkle:version>
       <sparkle:shortVersionString>1.2</sparkle:shortVersionString>
